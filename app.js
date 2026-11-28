@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.0.0';
+const APP_VERSION='26.0.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -548,7 +548,7 @@ function tabClick(e){
     else if(k=='lopen'){LGM=true;drawLG()}
     else if(k=='lclose')lgShut();
     else if(k=='lpick'){lgShut();if(window.i18nSet)window.i18nSet(a.dataset.l)}
-    else if(k=='epick'){$('epic').value=a.dataset.e||'';{const pe=EPICS.find(x=>x.n==$('epic').value);$('mode').value='max';$('enemy').value=pe&&!pe.en.includes(4)?String(pe.en[pe.en.length-1]):'4';SO=[]}      // a new choice starts in the full-health mode: 4-stack (8-stack for Arachne), 4-stack with no epic
+    else if(k=='epick'){$('epic').value=a.dataset.e||'';SO=[]      // 26.0.1 a new epic keeps the chosen attack mode when it can be hit in it; only when it can not, epAuto (calcRun) moves to the nearest mode it can (3 <-> 6, 4 <-> 8)
     epShut();$('epic').dispatchEvent(new Event('change',{bubbles:true}))}
     else if(k=='fclose')fmShut();
     else if(k=='fapply'){const fp=$('fmFood'),fr=$('fmRev'),ft=$('fmTemple');if(fp&&$('foodP'))$('foodP').value=fp.value;{const bl=$('fmBL');if(bl&&$('brkL'))$('brkL').value=bl.value}if(fr&&$('revm'))$('revm').value=fr.value;if(ft&&$('temple'))$('temple').value=ft.value;fmShut(true);calc()}
