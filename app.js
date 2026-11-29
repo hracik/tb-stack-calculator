@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.1.3';
+const APP_VERSION='26.1.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -235,7 +235,8 @@ const RENREP={31:[
 38:[
   'Devastator I:1398,Purifier I:101059,Whitemane I:50755,Jago:4793,Wyvern:812,Panoptic I:51876,Fortress Walls I:66242',
   'Smiter I:52522,Corax I:6906,Legitimist I:105238,Slavic Warrior:24396,Jago:1985,Eternal Cannoneer:725,Wyvern:464,Warden:624,Demonic Salamander:694,Panoptic I:36355,Fortress Walls I:63051',
-  'Trickster I:458,Punisher I:99336,Smiter I:49565,Duelist I:106004,Whitemane I:50433,Royal Lion I:4861,Quicksand:15181,Warregal:1616,Pounder:32330,Galloper:14554,Panoptic I:41732,Fortress Walls I:62336'],
+  'Trickster I:458,Punisher I:99336,Smiter I:49565,Duelist I:106004,Whitemane I:50433,Royal Lion I:4861,Quicksand:15181,Warregal:1616,Pounder:32330,Galloper:14554,Panoptic I:41732,Fortress Walls I:62336',
+  'Fire Phoenix I:795,Trickster I:1604,Warregal:5622,Panoptic I:39323,Fortress Walls I:67482'],
 39:[
   'Fire Phoenix I:1694,Quicksand:122965,Jago:2456,Panoptic I:62743,Fortress Walls I:85473',
   'Kraken I:1891,Trickster I:1411,Legitimist I:533391,Whitemane I:86356,Demonic Salamander:1255,Panoptic I:62944,Fortress Walls I:73444',
