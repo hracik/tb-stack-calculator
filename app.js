@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.2.2';
+const APP_VERSION='26.2.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -327,6 +327,19 @@ const renImg=l=>{const k=RENIC[l]||'grove41';return EPIC_IC[k]?'<img class="epi"
 const renStk=l=>{const c={};(RENREP[l]||[]).forEach(r=>{const n=r.split(',').filter(x=>!renWallName(renUnit(x))).length;c[n]=(c[n]||0)+1});return Object.keys(c).map(Number).sort((a,b)=>a-b).map(n=>[n,c[n]])};      // how many scenarios of the level have how many troop stacks (the walls not counted): [[stacks, scenarios], ...]
 const renWalls=(l,D)=>{const R=RENREP[l]||[];return{k:R.some(renWallUnk)?'?':R.filter(r=>renWallHP(r)<=D).length,n:R.length}};      // '?' when a wall of the level has no card      // in how many scenarios of the level the engineers bring the walls down
 const renRange=l=>{const h=(RENREP[l]||[]).map(renHP);return h.length?{lo:Math.min(...h),hi:Math.max(...h),n:h.length}:null};
+// 26.3.0 Renegades with a level chosen: just enough Leadership - the smallest Leadership whose 99 % bad luck damage (reached in 99 of 100 fights) still beats every scenario of the level; a scenario whose walls the engineers can not bring down is checked without our biggest stack (the walls kill it before the battle)
+const RZ99=2.326;
+const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls)}};
+const renOk=(l,a)=>{const lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd;return (RENREP[l]||[]).every(r=>renHP(r)<=(!renWallUnk(r)&&renWallHP(r)<=a.eng?lo:lo2))};
+function renFit(P,O,l){      // the Leadership to use, or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
+  if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;
+  const at=c=>{const Q={...P,capA:c};return renOk(l,renArmy(Q,solveM(Q,O)))};
+  const full=renArmy(P,solveM(P,O));if(!renOk(l,full))return null;
+  const need=Math.max(...RENREP[l].map(renHP)),low=full.sc.dmg-RZ99*full.sc.sd;
+  let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,need/Math.max(low,1)));      // the damage grows about as the Leadership: a first guess, then a bracket of 3 % around it
+  if(g<P.capA){if(at(g)){hi=g;const g2=Math.round(g*0.97);if(at(g2))hi=g2;else lo=g2}else{lo=g;const g2=Math.min(P.capA,Math.round(g*1.03));if(g2<P.capA&&at(g2))hi=g2;else lo=Math.max(lo,g2==P.capA?g:g2)}}
+  for(let k=0;k<12&&hi-lo>Math.max(1,P.capA*0.0005);k++){const m=Math.round((lo+hi)/2);if(at(m))hi=m;else lo=m}
+  return hi<P.capA?hi:null}
 const renTarget=()=>0;      // 23.11.12: the Level box is removed - no target (RENLV is kept for later)      // the target of the chosen Level; 0 = no Level chosen (the box is empty)
 const tempNorm=x=>{const n=parseFloat(String(x).replace(/,/g,''));return String(isFinite(n)&&n>0?Math.min(45,Math.floor(n+1e-9)):0)};      // 14.20: the Temple is a select 0-45 now; a value saved or imported by an older version (a typed number: 30.9, 100, empty) becomes what the box used to count: cut to a whole number, 45 at most, empty / 0 / not a number = 0
 const templeLv=()=>Math.min(45,Math.floor(v('temple')+1e-9));      // the level in the Temple box: 45 at most, 0 (or empty) = no Temple, no reduction
@@ -3030,7 +3043,9 @@ function calcRun0(){
   //      // the Against box that does not count in the chosen view is hidden and its inputs are disabled
   if(!RENEGADES()&&$('mode').value=='ren'){$('mode').value='max';SO=[]}      // Renegades is off: a tab saved in it falls back to Max damage
   {const rb=document.querySelector('.cm[data-m=ren]');if(rb){rb.disabled=!RENEGADES()}}
-  const P=getP(),{st,A,Mo,U}=solveM(P,O);
+  const P=getP();let RENCUT=null;
+  if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'',c=l&&RENREP[l]?renFit(P,O,l):null;if(c!=null){RENCUT={l,cap:P.capA,use:c,full:renArmy(P,solveM(P,O))};P.capA=c;P.capA0=RENCUT.cap}}      // 26.3.0 a Renegades level chosen: the stacks use just enough Leadership
+  const {st,A,Mo,U}=solveM(P,O);
   const fx0=P.mon?theoFix(P):null,fx=fx0&&!fx0.res.none?fx0:null;if(fx0)theoApply(fx0,st,U);      // 21.6.2 One v. One: the stacks the simulator found go into the Result. fx0.res.none (Attack monsters, 23.2.32): no army can be built - the Result stays, with 0 units everywhere, so a troop that was turned off can be turned on again
   SO=st.so;
   if(!KSLITE){const sx=[...st,...U.all];sx.so=[...st.so,...U.ord];drawSO(sx,P)}      // 23.9.36 not in the first Killshot pass (nothing of it is shown)                  // after the allocation: the list shows the unit counts
@@ -3081,7 +3096,7 @@ function calcRun0(){
   const mItems=['E','G','S','M'].flatMap(c=>mercSorted(c).map(m=>U.all.find(s=>s.name==m[2]))).filter(mercVis);
   const secs=[...(P.capU>0?[[`Mercenaries — Authority ${U.used.toLocaleString()} / ${P.capU.toLocaleString()}`,!mItems.length?'<p class="mu">This Authority is not enough for any mercenary.</p>':mob?mobList(ord(mItems,COMPM)):mercTable(U.all)]]:[]),   // no Authority: no Mercenaries section
     ...(P.capM>0?[[`Monsters — Dominance ${usedOf(Mo).toLocaleString()} / ${P.capM.toLocaleString()}`,Mall.length?(mob?mobList(prepComp(prepMon(mobOrder(flatOrder(Mall)))),prepMob()&&VIEW=='mobile'):table(Mall)):'<p class="mu">No monster tiers selected.</p>']]:[]),   // no Dominance: no Monsters section
-    ...(P.capA>0?[[`Soldiers — Leadership ${usedOf(A).toLocaleString()} / ${P.capA.toLocaleString()}`,Aall.length?(mob?mobList(prepComp(prepTier(ord(flatOrder(Aall),COMPA))),prepMob()&&VIEW=='mobile'):table(Aall)):'<p class="mu">No army tiers selected.</p>']]:[])].sort((x,y)=>prepMob()||(SHOWTR&&VIEW=='computer')?secRank(x[0])-secRank(y[0]):0).map(([t,b],k)=>t.startsWith('Mercenaries')?`<details class="msec${k?' sh2':''}"${MERCOPEN?' open':''}><summary><h2>${t}</h2></summary>${b}</details>`:`<h2${k?' class="sh2"':''}>${t}</h2>${b}`).join('');      // 24.8.1 the Mercenaries section opens and closes (remembered in this browser)
+    ...(P.capA>0?[[`Soldiers — Leadership ${usedOf(A).toLocaleString()} / ${(P.capA0||P.capA).toLocaleString()}`,Aall.length?(mob?mobList(prepComp(prepTier(ord(flatOrder(Aall),COMPA))),prepMob()&&VIEW=='mobile'):table(Aall)):'<p class="mu">No army tiers selected.</p>']]:[])].sort((x,y)=>prepMob()||(SHOWTR&&VIEW=='computer')?secRank(x[0])-secRank(y[0]):0).map(([t,b],k)=>t.startsWith('Mercenaries')?`<details class="msec${k?' sh2':''}"${MERCOPEN?' open':''}><summary><h2>${t}</h2></summary>${b}</details>`:`<h2${k?' class="sh2"':''}>${t}</h2>${b}`).join('');      // 24.8.1 the Mercenaries section opens and closes (remembered in this browser)
   const hitsRow=Math.max(...REVCASES.map(c=>HIT[c[0]]))>1;      // the hits of every revive mode, after the food consumption in the second row (only when one of them pays for more than 1 hit)
   {const rc=$('rtitle').closest('.card');if(rc)rc.hidden=!(!pvOff&&(P.capA>0||P.capM>0||P.capU>0))}
   THEOWAIT=!!(P.mon&&(P.capA>0||P.capM>0)&&!fx0);      // One v. One: until the stacks are found the block shows the text and the buttons instead of the Result content
@@ -3114,10 +3129,11 @@ function calcRun0(){
     const [a,ua]=sh(lo),[b,ub]=sh(hi),rngTxt=(a!=b||ua!=ub)&&(dRange||kk);
     const sub=(dRange||kk?'95 % score range<br>':'')+P.enemy+'-stack avg. '+sh(avg).join(' ')+(ki?' \u00b7 '+(kk?'killshot avg. '+sh(kk.av).join(' '):'Killshot: the army can not kill it'):'');
     return tile('std','<span class="eph">'+epImg(EP,'epi')+'<span><b>'+esc(EP.n).replace('/','/<wbr>')+'</b>'+eoCar+'</span></span>',rngTxt?(ua==ub?a+'\u2013'+b+' '+ub:a+ua+' \u2013 '+b+ub):a+' '+ua,sub).replace('<div class="stt',eoAct).replace('class="stt','data-ksd="1" class="stt')};scoreTile=mkST(!ksD);ksLater=ksD}
-  REND=P.ren?(dRange?[dRange[0],dRange[1]]:[sc.dmg,sc.dmg]):null;REN2=null;RENG=0;
-  if(P.ren){const ls=[...A,...Mo,...U.list],big=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null),s2=score(P,ls.filter(s=>s!==big),[...st.so,...U.ord]);      // 25.0.2 the walls stand: they kill our biggest stack (the most total health) before the battle, the rest fight
-    REN2=s2.sd>0?[Math.max(0,s2.dmg-RZ*s2.sd),s2.dmg+RZ*s2.sd]:[s2.dmg,s2.dmg];RENG=renEngDmg(P,ls)}
-  if(P.ren){const l=$('renLv')?$('renLv').value:'',r=l?renRange(l):null;if(r){const w=renWalls(l,RENG);scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>',r.lo==r.hi?fmt(r.lo):rg(r.lo,r.hi),'<span>Troops '+renBeat(l)+' / '+RENREP[l].length+'</span> \u00b7 <span>Walls '+w.k+' / '+w.n+'</span>')}}      // 24.15.0 Renegades with a Level: the tile of the level (the Exiles' Grove picture): the range of the enemy's total health and in how many of its scenarios the engineers kill the walls before the battle
+  REND=null;REN2=null;RENG=0;let RTILE=null;
+  if(P.ren){const ls=[...A,...Mo,...U.list],big=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null),s2=score(P,ls.filter(s=>s!==big),[...st.so,...U.ord]),rr=x=>x.sd>0?[Math.max(0,x.dmg-RZ*x.sd),x.dmg+RZ*x.sd]:[x.dmg,x.dmg];      // 25.0.2 the walls stand: they kill our biggest stack (the most total health) before the battle, the rest fight
+    RTILE={d:rr(sc),d2:rr(s2),g:renEngDmg(P,ls)};      // the stacks shown (26.3.0: with just enough Leadership when a level is chosen)
+    const F=RENCUT?RENCUT.full:null;REND=F?rr(F.sc):RTILE.d;REN2=F?rr(F.s2):RTILE.d2;RENG=F?F.eng:RTILE.g}      // 26.3.0 the level chooser (its damage rows and the recommendation) always counts the whole Leadership
+  if(P.ren){const l=$('renLv')?$('renLv').value:'',r=l?renRange(l):null;if(r){const T=RTILE,w=renWalls(l,T.g),kb=RENREP[l].filter(x=>renHP(x)<=(!renWallUnk(x)&&renWallHP(x)<=T.g?T.d[0]:T.d2[0])).length;scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>',r.lo==r.hi?fmt(r.lo):rg(r.lo,r.hi),'<span>Troops '+kb+' / '+RENREP[l].length+'</span> \u00b7 <span>Walls '+w.k+' / '+w.n+'</span>'+(RENCUT?'<br><span>Leadership <span data-notr>'+kmb(RENCUT.use)+' / '+kmb(RENCUT.cap)+'</span></span>':''))}}      // 26.3.0 the tile counts the stacks shown; with just enough Leadership it says how much of it they use      // 24.15.0 Renegades with a Level: the tile of the level (the Exiles' Grove picture): the range of the enemy's total health and in how many of its scenarios the engineers kill the walls before the battle
   $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,'')}${tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?'95 % range \u00b7 average '+fmt(sc.dmg):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
   $('res').innerHTML=secs;
   if(!PICSOK&&!PICSP)setTimeout(()=>picsLoad(),1500);      // 23.9.38 the pictures come in the background after the first result
