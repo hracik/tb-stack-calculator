@@ -26,6 +26,7 @@
         a resource / reward picture (e.g. the silver coin of a battle report's "The attacker received"): the box goes round the item only (not its number).
         The item is cut out of its dark tile (GrabCut, the box edge as the background), so it gets a see-through background; written as a 72 px WebP with
         transparency into RESIC[name] of app.js. --ellipse: a round item (a coin) - its outline is the best fitting ellipse, drawn smooth.
+        --stack: a pile of coins (the silver of a battle report) - the top coin's ellipse sliding down to the lowest coin of the pile.
 
 All results go straight into app.js (ICD for mercenaries, EPIC_FR / EPIC_IC for epics) or pics.js (IC for troops, EPIC_UN for the epic troops) - nothing to paste. Needs Pillow (with AVIF), numpy, opencv.
 """
@@ -185,9 +186,20 @@ def cmd_res(a):
     n, lab, st, _ = cv2.connectedComponentsWithStats(fg)
     if n > 1: big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])); fg = np.where(lab == big, 255, 0).astype(np.uint8)      # the item only: the biggest piece
     fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-    if a.ellipse:      # a round item (a coin): the outline is the ellipse that fits the cut-out best, drawn smooth (4x) - no ragged edge, no crumbs
-        cs, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); (cx, cy), (ea, eb), ang = cv2.fitEllipse(max(cs, key=cv2.contourArea))
-        big4 = np.zeros((h * 4, w * 4), np.uint8); cv2.ellipse(big4, ((cx * 4 + 1.5, cy * 4 + 1.5), (ea * 4, eb * 4), ang), 255, -1, cv2.LINE_AA); al = cv2.resize(big4, (w, h), interpolation=cv2.INTER_AREA)
+    if a.ellipse or a.stack:      # a round item (a coin): the outline is the ellipse that fits the cut-out best, drawn smooth (8x) - no ragged edge, no crumbs
+        cs, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); (cx, cy), (ea, eb), ang = cv2.fitEllipse(max(cs, key=cv2.contourArea)); ea += 2; eb += 2      # + the bright rim
+        dx = dy = 0
+        if a.stack:      # a pile of coins: the coins below show as lit rims to the lower right of the top coin (brighter than the tile); the pile is the top coin sliding down to the lowest coin
+            L = cv2.cvtColor(box, cv2.COLOR_BGR2GRAY).astype(float); bl = np.median(np.concatenate([L[:2].ravel(), L[:, :2].ravel(), L[:, -2:].ravel()]))
+            te = np.zeros((h, w), np.uint8); cv2.ellipse(te, ((cx, cy), (ea, eb), ang), 1, -1)
+            br = ((L > bl + 28) & (te == 0)).astype(np.uint8); br[:3, :] = 0; br[-3:, :] = 0; br[:, :3] = 0; br[:, -3:] = 0      # not the tile's edge
+            n2, lab2, st2, _ = cv2.connectedComponentsWithStats(br * 255); keep = np.isin(lab2, [k for k in range(1, n2) if st2[k, cv2.CC_STAT_AREA] >= 4])
+            if keep.any():
+                ys, xs = np.where(keep); pe = cv2.ellipse2Poly((int(cx * 16), int(cy * 16)), (int(ea * 8), int(eb * 8)), int(ang), 0, 360, 2) / 16.0
+                dx = max(0.0, xs.max() + 0.5 - pe[:, 0].max()); dy = max(0.0, ys.max() + 0.5 - pe[:, 1].max())
+        big8 = np.zeros((h * 8, w * 8), np.uint8)
+        for k in np.linspace(0, 1, 12 if (dx or dy) else 1): cv2.ellipse(big8, (((cx + dx * k) * 8, (cy + dy * k) * 8), (ea * 8, eb * 8), ang), 255, -1, cv2.LINE_AA)
+        al = cv2.resize(big8, (w, h), interpolation=cv2.INTER_AREA)
     else: al = cv2.GaussianBlur(fg, (3, 3), 0)      # soft edge
     ys, xs = np.where(al > 8); ty, by, lx, rx = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     rgba = cv2.cvtColor(box, cv2.COLOR_BGR2RGBA); rgba[:, :, 3] = al; rgba = rgba[ty:by, lx:rx]
@@ -195,7 +207,7 @@ def cmd_res(a):
     ic = Image.fromarray(sq, 'RGBA').resize((72, 72), Image.LANCZOS)
     d = 'data:image/webp;base64,' + b64(ic, 'WEBP', quality=88)
     js = open(APP, encoding='utf-8').read(); n = a.name
-    if re.search(r'const RESIC=\{(?:.*?,)?"%s":"' % re.escape(n), js): js = re.sub(r'(const RESIC=\{(?:.*?,)?"%s":")[^"]+' % re.escape(n), lambda m: m.group(1) + d, js, 1)
+    if re.search(r'const RESIC=\{(?:.*?,)?"%s":"' % re.escape(n), js): js = re.sub(r'(const RESIC=\{(?:.*?,)?"%s":")[^"]+' % re.escape(n), lambda m: m.group(1) + d, js, count=1)
     elif 'const RESIC={' in js: js = js.replace('const RESIC={', 'const RESIC={"%s":"%s",' % (n, d), 1)
     else: raise SystemExit('const RESIC={...} not found in app.js')
     open(APP, 'w', encoding='utf-8').write(js)
@@ -212,5 +224,5 @@ if __name__ == '__main__':
     u.add_argument('--to', required=True); u.add_argument('--crop'); u.set_defaults(fn=cmd_unit)
     e = sp.add_parser('epic'); e.add_argument('shot'); e.add_argument('--box', required=True); e.add_argument('--key', required=True); e.set_defaults(fn=cmd_epic)
     v = sp.add_parser('event'); v.add_argument('shot'); v.add_argument('--box', required=True); v.add_argument('--name', required=True); v.set_defaults(fn=cmd_event)
-    r = sp.add_parser('res'); r.add_argument('shot'); r.add_argument('--box', required=True); r.add_argument('--name', required=True); r.add_argument('--ellipse', action='store_true'); r.set_defaults(fn=cmd_res)
+    r = sp.add_parser('res'); r.add_argument('shot'); r.add_argument('--box', required=True); r.add_argument('--name', required=True); r.add_argument('--ellipse', action='store_true'); r.add_argument('--stack', action='store_true'); r.set_defaults(fn=cmd_res)
     a = ap.parse_args(); a.fn(a)
