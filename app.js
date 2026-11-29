@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.2.0';
+const APP_VERSION='26.2.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -231,7 +231,12 @@ const RENREP={31:[
   'Kraken I:307,Whitemane I:32563,Slavic Warrior:51863,Warregal:857,Scarface:24577,Galloper:28096,Panoptic I:28381,Fortress Walls I:45524',
   'Devastator I:1061,Fire Phoenix I:413,Trickster I:1508,Whitemane I:48110,Slavic Warrior:26774,Warden:586,Panoptic I:43638,Fortress Walls I:48504',
   'Kraken I:929,Trickster I:424,Duelist I:96574,Highlander:25520,Slavic Warrior:26218,Scarface:30687,Galloper:19562,Wyvern:386,Panoptic I:24818,Fortress Walls I:41617',
-  'Trickster I:403,Purifier I:90394,Punisher I:88987,Corax I:4516,Legitimist I:152433,Duelist I:175022,Royal Lion I:3989,Eternal Cannoneer:559,Panoptic I:26348,Fortress Walls I:34301'],
+  'Trickster I:403,Purifier I:90394,Punisher I:88987,Corax I:4516,Legitimist I:152433,Duelist I:175022,Royal Lion I:3989,Eternal Cannoneer:559,Panoptic I:26348,Fortress Walls I:34301',
+  'Kraken I:942,Whitemane I:179755,Jago:2228,Panoptic I:37068,Fortress Walls I:51930',
+  'Smiter I:37701,Whitemane I:126232,Highlander:21275,Warregal:4103,Panoptic I:44345,Fortress Walls I:41267',
+  'Kraken I:482,Legitimist I:554858,Quicksand:12389,Warregal:1621,Galloper:14899,Panoptic I:23160,Fortress Walls I:45310',
+  'Devastator I:1686,Purifier I:88618,Slavic Warrior:22971,Quicksand:14060,Demonic Salamander:1082,Panoptic I:42076,Fortress Walls I:46636',
+  'Trickster I:320,Punisher I:77574,Royal Lion I:5664,Scarface:19988,Galloper:10958,Jago:985,Eternal Cannoneer:517,Wyvern:731,Panoptic I:26955,Fortress Walls I:49870'],
 38:[
   'Devastator I:1398,Purifier I:101059,Whitemane I:50755,Jago:4793,Wyvern:812,Panoptic I:51876,Fortress Walls I:66242',
   'Smiter I:52522,Corax I:6906,Legitimist I:105238,Slavic Warrior:24396,Jago:1985,Eternal Cannoneer:725,Wyvern:464,Warden:624,Demonic Salamander:694,Panoptic I:36355,Fortress Walls I:63051',
