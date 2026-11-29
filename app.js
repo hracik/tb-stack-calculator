@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.2.5';
+const APP_VERSION='26.2.6';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -337,7 +337,7 @@ const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).
 function renFit(P,O,l){      // the Leadership to use, or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
   if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;
   const full=renArmy(P,solveM(P,O)),W=renOkW(l,full);if(!W&&!renOk(l,full))return null;      // 26.2.4 the walls must fall in every scenario too, when the whole Leadership can do it
-  const c99=renWc(l,full,full.eng0),cAv=renWc(l,full,full.eng),ok=W?renOkW:(l,a)=>renOk(l,a)&&renWc(l,a,a.eng0)>=c99&&renWc(l,a,a.eng)>=cAv,      // 26.2.5 otherwise: the troops are beaten and the walls fall in as many scenarios as with the whole Leadership (99 % bad luck and average)
+  const cAv=renWc(l,full,full.eng),ok=W?renOkW:(l,a)=>renOk(l,a)&&renWc(l,a,a.eng)>=cAv,      // 26.2.5 otherwise: the troops are beaten and the walls fall in as many scenarios as with the whole Leadership (26.2.6: counted as the tile counts them, with the engineers' average damage - matching a 99 % count held the Leadership near the top for one wall)
   at=c=>{const Q={...P,capA:c};return ok(l,renArmy(Q,solveM(Q,O)))};
   const need=Math.max(...RENREP[l].map(renHP)),low=full.sc.dmg-RZ99*full.sc.sd,wmax=W?Math.max(0,...RENREP[l].filter(r=>!renWallUnk(r)).map(renWallHP)):0;
   let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,Math.max(need/Math.max(low,1),W&&full.eng0>0?wmax/full.eng0:0)));      // the damage grows about as the Leadership: a first guess (troops or walls, whichever needs more), then a bracket of 3 % around it
