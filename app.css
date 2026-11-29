@@ -658,3 +658,4 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .evcb{align-self:stretch;width:100%;box-sizing:border-box;margin:6px 0 0;padding:6px 12px;border:1px solid var(--ac);border-radius:8px;background:transparent;color:var(--ac);font:inherit;font-size:14px;cursor:pointer}
 .epl .evst{color:var(--ac);font-size:18px;line-height:1}
 @media(min-width:601px){.mbar .nvb,.mbar .lgw{width:178px}}
+.rlic{width:1em;height:1em;vertical-align:-.15em;margin-right:5px;border-radius:3px;display:inline-block;object-fit:cover}.rlhs{white-space:nowrap}.rlsv{margin-left:14px;white-space:nowrap}.stsv{font-size:.6em;margin-left:12px;white-space:nowrap;color:var(--tx)}.stsv .rlic{margin-right:4px}      /* 26.2.8 the heart (health) and the silver coin of the Renegades level */
