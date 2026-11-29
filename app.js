@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.2.13';
+const APP_VERSION='26.2.14';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -292,7 +292,17 @@ const RENREP={31:[
   'Trickster II:1237,Smiter II:148440,Whitemane II:83512,Royal Lion II:56296,Panoptic II:83671,Fortress Walls II:113788',
   'Punisher II:520447,Legitimist II:1162397,Galloper:171264,Panoptic II:85217,Fortress Walls II:118175'],
 43:[
-  'Fire Phoenix II:1054,Smiter II:111805,Whitemane II:123987,Slavic Warrior:111157,Quicksand:61881,Warregal:6192,Pounder:111214,Scarface:128283,Eternal Cannoneer:3045,Warden:2919,Panoptic II:151027,Fortress Walls II:166040'],
+  'Fire Phoenix II:1054,Smiter II:111805,Whitemane II:123987,Slavic Warrior:111157,Quicksand:61881,Warregal:6192,Pounder:111214,Scarface:128283,Eternal Cannoneer:3045,Warden:2919,Panoptic II:151027,Fortress Walls II:166040',
+  'Fire Phoenix II:1162,Punisher II:256110,Smiter II:125665,Corax II:10706,Highlander:121742,Slavic Warrior:126797,Quicksand:60251,Scarface:112379,Wyvern:1690,Warden:2873,Panoptic II:82352,Fortress Walls II:120143',
+  'Kraken II:1157,Trickster II:1296,Purifier II:281953,Smiter II:142117,Corax II:13820,Legitimist II:268531,Pounder:117892,Scarface:131057,Jago:6926,Demonic Salamander:3344,Panoptic II:94659,Fortress Walls II:118189',
+  'Trickster II:1525,Duelist II:312113,Whitemane II:141098,Royal Lion II:15207,Slavic Warrior:138799,Pounder:146489,Galloper:168702,Warden:4625,Panoptic II:133739,Fortress Walls II:117396',
+  'Kraken II:3503,Trickster II:1374,Purifier II:412033,Legitimist II:797673,Duelist II:253437,Pounder:147980,Panoptic II:146034,Fortress Walls II:151240',
+  'Devastator II:1991,Duelist II:714843,Quicksand:154613,Pounder:153802,Wyvern:4981,Panoptic II:149486,Fortress Walls II:163447',
+  'Devastator II:1151,Kraken II:5090,Duelist II:273097,Royal Lion II:14971,Scarface:108423,Panoptic II:107423,Fortress Walls II:161534',
+  'Trickster II:6013,Whitemane II:159948,Scarface:196567,Warden:3555,Demonic Salamander:12314,Panoptic II:99643,Fortress Walls II:138624',
+  'Purifier II:298042,Highlander:374585,Scarface:168513,Warden:11934,Panoptic II:87698,Fortress Walls II:173531',
+  'Fire Phoenix II:1571,Royal Lion II:20644,Scarface:285881,Eternal Cannoneer:19741,Panoptic II:94867,Fortress Walls II:129497',
+  'Smiter II:257883,Warregal:40745,Galloper:198478,Panoptic II:129882,Fortress Walls II:136032'],
 44:[
   'Devastator II:1613,Fire Phoenix II:1737,Trickster II:1518,Purifier II:320704,Duelist II:365400,Slavic Warrior:168492,Warregal:8873,Pounder:179116,Wyvern:2745,Warden:4415,Panoptic II:184096,Fortress Walls II:184902',
   'Devastator II:2118,Trickster II:1416,Smiter II:169144,Whitemane II:159834,Pounder:156282,Scarface:147218,Galloper:143672,Eternal Cannoneer:3818,Warden:3711,Panoptic II:169672,Fortress Walls II:190289',
@@ -306,7 +316,7 @@ const RENREP={31:[
   'Whitemane II:1263351,Royal Lion II:29533,Pounder:219762,Panoptic II:170596,Fortress Walls II:181662',
   'Punisher II:502493,Whitemane II:469849,Wyvern:10444,Panoptic II:144381,Fortress Walls II:206045']};
 // 26.2.7 the silver the attacker received in each report (the same order as RENREP; 0 = no silver in that report), from the battle reports
-const RENSIL={31:[1250000,0,4170000,16300000,2420000,0,0,0,4690000,0,3890000],34:[4110000,0,5300000,11900000,8490000,92000,3340000,4270000,7530000,5520000,3410000],35:[16000000,8530000,2660000,16000000,13600000,11400000,6660000,5600000,4260000,9060000,13600000],36:[7560000,5040000,34400000,5320000,11200000,7560000,16200000,3360000,8960000,6720000,7560000],37:[5290000,17300000,7050000,17600000,14400000,42300000,2940000,16700000,15800000,14400000,5580000],38:[5240000,11400000,12300000,5550000],39:[55400000,12600000,12900000,5830000,16800000,19100000,15200000,10600000,18400000,3560000,7770000],40:[12700000,10900000,8150000,6380000,10900000,19800000,16600000,4960000,20900000,20200000,42500000],41:[21200000,10000000,17800000,12200000,20800000,13700000,18200000,11900000,7810000,18900000,16000000],42:[66800000,19500000,10100000,9380000,11300000,22200000,19100000,4290000,20300000,10500000,17900000],43:[57800000],44:[16800000,25800000,12000000,19300000,20600000,4300000,18500000,22800000,17200000,24100000,10700000]};
+const RENSIL={31:[1250000,0,4170000,16300000,2420000,0,0,0,4690000,0,3890000],34:[4110000,0,5300000,11900000,8490000,92000,3340000,4270000,7530000,5520000,3410000],35:[16000000,8530000,2660000,16000000,13600000,11400000,6660000,5600000,4260000,9060000,13600000],36:[7560000,5040000,34400000,5320000,11200000,7560000,16200000,3360000,8960000,6720000,7560000],37:[5290000,17300000,7050000,17600000,14400000,42300000,2940000,16700000,15800000,14400000,5580000],38:[5240000,11400000,12300000,5550000],39:[55400000,12600000,12900000,5830000,16800000,19100000,15200000,10600000,18400000,3560000,7770000],40:[12700000,10900000,8150000,6380000,10900000,19800000,16600000,4960000,20900000,20200000,42500000],41:[21200000,10000000,17800000,12200000,20800000,13700000,18200000,11900000,7810000,18900000,16000000],42:[66800000,19500000,10100000,9380000,11300000,22200000,19100000,4290000,20300000,10500000,17900000],43:[57800000,11000000,6970000,21300000,7380000,22500000,17600000,8200000,20100000,5330000,11400000],44:[16800000,25800000,12000000,19300000,20600000,4300000,18500000,22800000,17200000,24100000,10700000]};
 // 24.15.0 the Renegades fortifications, from the game cards (Fortification, Engineer corps; Initiative 11): health and strength of one unit, the bonus against melee, ranged, mounted, flying
 // 25.3.2 enemy troops of the Renegades that the page has no card for (not our troops: never in the army lists): health and strength of one unit, the bonus against melee, ranged, mounted, flying, fortifications. From the game cards.
 const RENX={'Battle Elephant':{hp:840000,str:280000,cat:'Mounted',type:'Beast',vs:[0,7.52,0,0,5.47]}};      // monster VII, Dominance 41
