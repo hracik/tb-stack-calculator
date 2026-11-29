@@ -22,6 +22,11 @@
         an event picture (a square picture in a thin gold frame, no badge: e.g. the title of a tournament in the game's Titles list, or a forest event):
         the box is the outer edge of the frame. Writes the plain art (the frame cut off, 72 px) into EVIC[name] of app.js.
 
+  python3 tools/icon_tool.py res SHOT.png --box x0,y0,x1,y1 --name Silver
+        a resource / reward picture (e.g. the silver coin of a battle report's "The attacker received"): the box goes round the item only (not its number).
+        The item is cut out of its dark tile (GrabCut, the box edge as the background), so it gets a see-through background; written as a 72 px WebP with
+        transparency into RESIC[name] of app.js. --ellipse: a round item (a coin) - its outline is the best fitting ellipse, drawn smooth.
+
 All results go straight into app.js (ICD for mercenaries, EPIC_FR / EPIC_IC for epics) or pics.js (IC for troops, EPIC_UN for the epic troops) - nothing to paste. Needs Pillow (with AVIF), numpy, opencv.
 """
 import sys, re, io, os, base64, argparse
@@ -171,6 +176,35 @@ def cmd_event(a):
     c = Image.new('RGB', (260, 130), (40, 40, 40)); c.paste(box.resize((120, 120), Image.LANCZOS), (0, 5)); c.paste(ic.resize((120, 120)), (135, 5)); c.save(p); print('put into app.js: event', n, '| preview', p)
 
 
+def cmd_res(a):
+    im = cv2.imread(a.shot); x0, y0, x1, y1 = [int(v) for v in a.box.split(',')]
+    box = im[y0:y1, x0:x1].copy(); h, w = box.shape[:2]
+    mask = np.zeros((h, w), np.uint8); bgd = np.zeros((1, 65), np.float64); fgd = np.zeros((1, 65), np.float64)
+    cv2.grabCut(box, mask, (2, 2, w - 4, h - 4), bgd, fgd, 8, cv2.GC_INIT_WITH_RECT)
+    fg = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(fg)
+    if n > 1: big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA])); fg = np.where(lab == big, 255, 0).astype(np.uint8)      # the item only: the biggest piece
+    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    if a.ellipse:      # a round item (a coin): the outline is the ellipse that fits the cut-out best, drawn smooth (4x) - no ragged edge, no crumbs
+        cs, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); (cx, cy), (ea, eb), ang = cv2.fitEllipse(max(cs, key=cv2.contourArea))
+        big4 = np.zeros((h * 4, w * 4), np.uint8); cv2.ellipse(big4, ((cx * 4 + 1.5, cy * 4 + 1.5), (ea * 4, eb * 4), ang), 255, -1, cv2.LINE_AA); al = cv2.resize(big4, (w, h), interpolation=cv2.INTER_AREA)
+    else: al = cv2.GaussianBlur(fg, (3, 3), 0)      # soft edge
+    ys, xs = np.where(al > 8); ty, by, lx, rx = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    rgba = cv2.cvtColor(box, cv2.COLOR_BGR2RGBA); rgba[:, :, 3] = al; rgba = rgba[ty:by, lx:rx]
+    hh, ww = rgba.shape[:2]; S = max(hh, ww); sq = np.zeros((S, S, 4), np.uint8); sq[(S - hh) // 2:(S - hh) // 2 + hh, (S - ww) // 2:(S - ww) // 2 + ww] = rgba
+    ic = Image.fromarray(sq, 'RGBA').resize((72, 72), Image.LANCZOS)
+    d = 'data:image/webp;base64,' + b64(ic, 'WEBP', quality=88)
+    js = open(APP, encoding='utf-8').read(); n = a.name
+    if re.search(r'const RESIC=\{(?:.*?,)?"%s":"' % re.escape(n), js): js = re.sub(r'(const RESIC=\{(?:.*?,)?"%s":")[^"]+' % re.escape(n), lambda m: m.group(1) + d, js, 1)
+    elif 'const RESIC={' in js: js = js.replace('const RESIC={', 'const RESIC={"%s":"%s",' % (n, d), 1)
+    else: raise SystemExit('const RESIC={...} not found in app.js')
+    open(APP, 'w', encoding='utf-8').write(js)
+    p = os.path.splitext(a.shot)[0] + '_res_' + re.sub(r'\W+', '_', n) + '.png'
+    c = Image.new('RGBA', (390, 130), (40, 40, 40, 255)); c.paste(Image.fromarray(cv2.cvtColor(box, cv2.COLOR_BGR2RGB)).resize((120, 120), Image.LANCZOS), (0, 5))
+    big = ic.resize((120, 120), Image.LANCZOS); c.alpha_composite(big, (135, 5)); lt = Image.new('RGBA', (120, 120), (240, 232, 214, 255)); lt.alpha_composite(big); c.paste(lt, (265, 5))
+    c.convert('RGB').save(p); print('put into app.js: res', n, '| preview', p, '(original, on dark, on light)')
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); sp = ap.add_subparsers(dest='c', required=True)
     f = sp.add_parser('find'); f.add_argument('shot'); f.set_defaults(fn=cmd_find)
@@ -178,4 +212,5 @@ if __name__ == '__main__':
     u.add_argument('--to', required=True); u.add_argument('--crop'); u.set_defaults(fn=cmd_unit)
     e = sp.add_parser('epic'); e.add_argument('shot'); e.add_argument('--box', required=True); e.add_argument('--key', required=True); e.set_defaults(fn=cmd_epic)
     v = sp.add_parser('event'); v.add_argument('shot'); v.add_argument('--box', required=True); v.add_argument('--name', required=True); v.set_defaults(fn=cmd_event)
+    r = sp.add_parser('res'); r.add_argument('shot'); r.add_argument('--box', required=True); r.add_argument('--name', required=True); r.add_argument('--ellipse', action='store_true'); r.set_defaults(fn=cmd_res)
     a = ap.parse_args(); a.fn(a)
