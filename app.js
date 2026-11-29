@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.2.3';
+const APP_VERSION='26.2.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -315,7 +315,7 @@ const renWallUnk=r=>r.split(',').some(x=>{const n=renUnit(x);return renWallName(
 const renKnown=l=>(RENREP[l]||[]).every(r=>r.split(',').every(x=>{const n=renUnit(x);return TRN[n]||RENWALL[n]||RENX[n]}));      // every unit of the level is known
 const renWallHP=r=>r.split(',').reduce((q,x)=>{const i=x.lastIndexOf(':'),w=RENWALL[x.slice(0,i)];return q+(w?w.hp*+x.slice(i+1):0)},0);      // the plain health of the walls of one report
 // the damage of our engineers before the battle: every engineer stack strikes the walls once, with the average of its Double damage and Double strike chances; against a fortification an engineer deals x20 with its bonus against fortifications (the Attack monsters rule, from a real report)
-const renEngDmg=(P,L)=>L.reduce((q,s)=>{const t=TRN[s.name];if(!t||t.cls!='E'||!(s.n>0))return q;const m=mults(t,P);return q+s.n*t.str*20*(m[1]+(t.vs[4]||0))*(1+ddp(t,P))*(1+dst(t,P))},0);
+const renEngDmg=(P,L,plain)=>L.reduce((q,s)=>{const t=TRN[s.name];if(!t||t.cls!='E'||!(s.n>0))return q;const m=mults(t,P);return q+s.n*t.str*20*(m[1]+(t.vs[4]||0))*(plain?1:(1+ddp(t,P))*(1+dst(t,P)))},0);      // 26.2.4 plain: no Double damage / Double strike - what the engineers deal for sure
 let REND=null,REN2=null,RENG=0;      // 24.15.0 our estimated damage in Renegades [low, high] (the 95 % range), for the level chooser's recommendation; 25.0.2 REN2: the same without our biggest stack (the walls kill it when the engineers cannot bring them down), RENG: the engineers' damage against the walls
 const renLow=r=>REND?(!renWallUnk(r)&&renWallHP(r)<=RENG?REND[0]:(REN2||REND)[0]):0;      // walls with no card: counted as standing      // our lowest damage in one scenario: the walls stand (the engineers fall short) - they kill our biggest stack before the battle and it does not strike
 const renBeat=l=>(RENREP[l]||[]).filter(r=>REND&&renHP(r)<=renLow(r)).length;      // how many scenarios of the level our lowest damage beats
@@ -329,14 +329,15 @@ const renWalls=(l,D)=>{const R=RENREP[l]||[];return{k:R.some(renWallUnk)?'?':R.f
 const renRange=l=>{const h=(RENREP[l]||[]).map(renHP);return h.length?{lo:Math.min(...h),hi:Math.max(...h),n:h.length}:null};
 // 26.3.0 Renegades with a level chosen: just enough Leadership - the smallest Leadership whose 99 % bad luck damage (reached in 99 of 100 fights) still beats every scenario of the level; a scenario whose walls the engineers can not bring down is checked without our biggest stack (the walls kill it before the battle)
 const RZ99=2.326;
-const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls)}};
+const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls),eng0:renEngDmg(P,ls,true)}};
 const renOk=(l,a)=>{const lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd;return (RENREP[l]||[]).every(r=>renHP(r)<=(!renWallUnk(r)&&renWallHP(r)<=a.eng?lo:lo2))};
+const renOkW=(l,a)=>renOk(l,a)&&(RENREP[l]||[]).every(r=>renWallUnk(r)||renWallHP(r)<=a.eng0);      // 26.2.4 and the walls of every scenario fall for sure (the engineers' plain damage, no luck); walls with no card can not be checked
 function renFit(P,O,l){      // the Leadership to use, or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
   if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;
-  const at=c=>{const Q={...P,capA:c};return renOk(l,renArmy(Q,solveM(Q,O)))};
-  const full=renArmy(P,solveM(P,O));if(!renOk(l,full))return null;
-  const need=Math.max(...RENREP[l].map(renHP)),low=full.sc.dmg-RZ99*full.sc.sd;
-  let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,need/Math.max(low,1)));      // the damage grows about as the Leadership: a first guess, then a bracket of 3 % around it
+  const full=renArmy(P,solveM(P,O)),W=renOkW(l,full);if(!W&&!renOk(l,full))return null;      // 26.2.4 the walls must fall in every scenario too, when the whole Leadership can do it; otherwise only the troops are beaten (the walls counted as before)
+  const ok=W?renOkW:renOk,at=c=>{const Q={...P,capA:c};return ok(l,renArmy(Q,solveM(Q,O)))};
+  const need=Math.max(...RENREP[l].map(renHP)),low=full.sc.dmg-RZ99*full.sc.sd,wmax=W?Math.max(0,...RENREP[l].filter(r=>!renWallUnk(r)).map(renWallHP)):0;
+  let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,Math.max(need/Math.max(low,1),W&&full.eng0>0?wmax/full.eng0:0)));      // the damage grows about as the Leadership: a first guess (troops or walls, whichever needs more), then a bracket of 3 % around it
   if(g<P.capA){if(at(g)){hi=g;const g2=Math.round(g*0.97);if(at(g2))hi=g2;else lo=g2}else{lo=g;const g2=Math.min(P.capA,Math.round(g*1.03));if(g2<P.capA&&at(g2))hi=g2;else lo=Math.max(lo,g2==P.capA?g:g2)}}
   for(let k=0;k<12&&hi-lo>Math.max(1,P.capA*0.0005);k++){const m=Math.round((lo+hi)/2);if(at(m))hi=m;else lo=m}
   return hi<P.capA?hi:null}
