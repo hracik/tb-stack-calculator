@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.5';
+const APP_VERSION='26.5.6';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -357,7 +357,7 @@ const renRange=l=>{const h=(RENREP[l]||[]).map(renHP);return h.length?{lo:Math.m
 // 26.3.0 Renegades with a level chosen: just enough Leadership - the smallest Leadership whose 99 % bad luck damage (reached in 99 of 100 fights) still beats every scenario of the level; a scenario whose walls the engineers can not bring down is checked without our biggest stack (the walls kill it before the battle)
 const RZ99=2.326;
 const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls),eng0:renEngLo(P,ls)}};
-const renOk=(l,a)=>{const lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd;return (RENREP[l]||[]).every(r=>renHP(r)<=(!renWallUnk(r)&&renWallHP(r)<=a.eng0?lo:lo2))};      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
+const renOk=(l,a)=>{const R=RENREP[l]||[],lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd,up=R.some(r=>renWallUnk(r)||renWallHP(r)>a.eng0);return Math.max(0,...R.map(renHP))<=(up?lo2:lo)};      // 26.5.6 the stacks are ready for the worst case: when a wall of the level may stand (it kills our biggest stack), the army without that stack still beats the strongest scenario with 99 % bad luck      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
 const renOkW=(l,a)=>renOk(l,a)&&(RENREP[l]||[]).every(r=>renWallUnk(r)||renWallHP(r)<=a.eng0);      // 26.2.4 and the walls of every scenario fall (26.2.5: with the engineers' 99 % bad luck damage); walls with no card can not be checked
 const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).length;      // in how many scenarios the walls fall with the damage d
 function renFit(P,O,l){      // the Leadership to use, or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
