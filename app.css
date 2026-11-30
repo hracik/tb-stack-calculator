@@ -663,3 +663,4 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .rlav{margin-left:8px;opacity:.85}      /* 26.2.15 the average silver next to its range */
 .evn{display:flex;flex-direction:column;min-width:0}.evcd{color:var(--mu);font-size:12px;line-height:1.3}.evr.now .evcd{color:var(--ac)}      /* 26.3.1 the countdown under the event name */
 .stwl{display:inline-flex;align-items:center;gap:5px;line-height:18px}.stwl .rlic{width:18px;height:18px;margin:0;vertical-align:middle}      /* 26.5.2 the wall icon in the Renegades level tile */
+.stsep{display:block;border-top:1px solid var(--bd);margin:7px 0 6px}      /* 26.5.14 a line before the walls' health and before the engineers' damage */
