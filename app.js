@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.8';
+const APP_VERSION='26.5.9';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -360,7 +360,7 @@ const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.s
 const renOk=(l,a)=>{const lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd;return (RENREP[l]||[]).every(r=>renHP(r)<=(!renWallUnk(r)&&renWallHP(r)<=a.eng0?lo:lo2))};      // 26.5.7 every scenario on its own: a scenario whose wall may stand (the engineers' 95 % low end falls short of it) is beaten by the army without our biggest stack (the wall kills it), the others by the whole army - 99 % bad luck      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
 const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).length;      // in how many scenarios the walls fall with the damage d
 // 26.6.0 Renegades with a level chosen: the army that costs the least revive gold. Every scenario of the level is fought by the battle engine (the walls first, then round after round until one
-// side is dead; no random effects; we strike first and the enemy strikes first, the average of the two); the enemy has the plain values of its units (their own bonuses against our troops, the
+// side is dead; with the average luck (26.5.9): every strike deals its average with Double damage and Double strike; we strike first and the enemy strikes first, the average of the two); the enemy has the plain values of its units (their own bonuses against our troops, the
 // Specialists x2 as against players). The Leadership is searched (the monsters and the mercenaries follow its health level): the least average full revive gold of the level's scenarios, every
 // scenario won with both starts; when no Leadership wins them all, the whole Leadership.
 const RENE={};
@@ -368,9 +368,9 @@ function renEnemy(l){if(RENE[l])return RENE[l];
   return RENE[l]=(RENREP[l]||[]).map(s=>s.split(',').map(x=>{const i=x.lastIndexOf(':'),nm=x.slice(0,i),n=+x.slice(i+1),w=RENWALL[nm];
     if(w)return{sw:1,name:nm,wall:true,cls:'X',cat:'',ci:4,n,hp:w.hp,str:w.str,ms:1,vs:w.vs,spec:1,vt:{},pc:0,pa:0,pt:0,ef:1,gold:0,cost:0};
     const t=TRN[nm]||RENX[nm];if(!t)return null;
-    return{sw:1,name:nm,cls:t.cls||'M',cat:t.cat,ty:t.type,bs:!!t.beast,eng:false,gold:0,ci:DEFCAT.indexOf(t.cat),n,hp:t.hp,str:t.str,ms:1,vs:t.vs||[],spec:(t.cls=='S'&&t.cat!='Scout')?2:1,vt:t.vt||{},pc:0,pa:0,pt:0,cost:0,ef:1}}).filter(Boolean))}
+    const dd=Math.min(1,((TRN[nm]&&G5(t)?5:0)+(t.dd||0))/100);return{sw:1,name:nm,cls:t.cls||'M',cat:t.cat,ty:t.type,bs:!!t.beast,eng:false,gold:0,ci:DEFCAT.indexOf(t.cat),n,hp:t.hp,str:t.str,ms:1,vs:t.vs||[],spec:(t.cls=='S'&&t.cat!='Scout')?2:1,vt:t.vt||{},pc:dd,pa:0,pt:0,cost:0,ef:1+dd}}).filter(Boolean))}      // 26.5.9 the enemy's own luck: the Double damage of its units (the +5 % of the mounted Guardsmen); no bonuses, so no army chances
 function renGold(P,O,l,c){const Q={...P,capA:c},res=solveM(Q,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]),L=ls.map(s=>THEO.mkStack(s.name,s.n,Q)),E=renEnemy(l);
-  let g=0,gx=0,w=0,rd=0;E.forEach(e=>{const a=THEO.battle(L,e,null,{first:'A',expect:true}),b=THEO.battle(L,e,null,{first:'B',expect:true}),x=(reviveGold(L,a.lostBy)+reviveGold(L,b.lostBy))/2;g+=x;gx=Math.max(gx,x);w+=(a.win>0)+(b.win>0);rd=Math.max(rd,a.rd,b.rd)});
+  let g=0,gx=0,w=0,rd=0;E.forEach(e=>{const a=THEO.battle(L,e,null,{first:'A',expect:true,avg:true}),b=THEO.battle(L,e,null,{first:'B',expect:true,avg:true}),x=(reviveGold(L,a.lostBy)+reviveGold(L,b.lostBy))/2;g+=x;gx=Math.max(gx,x);w+=(a.win>0)+(b.win>0);rd=Math.max(rd,a.rd,b.rd)});
   return{c,g:E.length?g/E.length:0,gx,ok:w==2*E.length,w:w/2,n:E.length,rd}}
 const RENGM=new Map();
 function renGoldFit(P,O,l){if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;const key=JSON.stringify([P,l]);if(RENGM.has(key))return RENGM.get(key);
@@ -3248,7 +3248,7 @@ function pickTarget(a,D,ex){let b=null,bs=-1,bb=0,bh=0;
   return b}
 // one battle. A = our stacks, B = the enemy. The strongest (units x strength, no squad bonus, no Specialists doubling) of the stacks that have not struck in this round strikes next; the sides alternate; round 1 is opened by `first`, every later round by the side that ran out of stacks first. o.log / o.snap record the report
 function battle(A0,B0,rng,o){o=o||{};const A=clone(A0),B=clone(B0),first=o.first||(rng?(rng()<0.5?'A':'B'):'A');
-  if(o.expect){A.forEach(s=>{s.ef=1});B.forEach(s=>{s.ef=1})}      // "No random effect" is plain in every report: every strike deals its real damage (the averaged damage is only for our own ordering); the dice roll the effects
+  if(o.expect&&!o.avg){A.forEach(s=>{s.ef=1});B.forEach(s=>{s.ef=1})}      // 26.5.9 o.avg: the average luck (every strike x its ef = the average of its Double damage and Double strike)      // "No random effect" is plain in every report: every strike deals its real damage (the averaged damage is only for our own ordering); the dice roll the effects
   // the health of a stack is ONE pool (the real report: the last strike on the Bear dealt 20,344,500 = what the pool had left, 309 units with a wounded one among them): damage is taken off the pool, the units alive = the pool / the health of a unit, rounded UP; the strike is the units alive
   A.forEach(s=>{s.p=s.n*s.hp});B.forEach(s=>{s.p=s.n*s.hp});const take=(d,dm)=>{const n0=d.n;d.p=Math.max(0,d.p-dm);d.n=d.p>0?Math.min(n0,Math.ceil(d.p/d.hp-1e-9)):0;return n0-d.n};      // round 1: a coin toss (Battle rules) unless the caller names the side; from round 2 the side that did NOT make the last strike of the previous round starts
   const alive=L=>L.some(s=>s.n>0);let rd=0,nextStart=first=='A'?'B':'A';      // the engineers strike the wall first and then fight in the battle like the other stacks (real report)
