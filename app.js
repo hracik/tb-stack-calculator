@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.9';
+const APP_VERSION='26.5.10';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -368,17 +368,25 @@ function renEnemy(l){if(RENE[l])return RENE[l];
   return RENE[l]=(RENREP[l]||[]).map(s=>s.split(',').map(x=>{const i=x.lastIndexOf(':'),nm=x.slice(0,i),n=+x.slice(i+1),w=RENWALL[nm];
     if(w)return{sw:1,name:nm,wall:true,cls:'X',cat:'',ci:4,n,hp:w.hp,str:w.str,ms:1,vs:w.vs,spec:1,vt:{},pc:0,pa:0,pt:0,ef:1,gold:0,cost:0};
     const t=TRN[nm]||RENX[nm];if(!t)return null;
-    const dd=Math.min(1,((TRN[nm]&&G5(t)?5:0)+(t.dd||0))/100);return{sw:1,name:nm,cls:t.cls||'M',cat:t.cat,ty:t.type,bs:!!t.beast,eng:false,gold:0,ci:DEFCAT.indexOf(t.cat),n,hp:t.hp,str:t.str,ms:1,vs:t.vs||[],spec:(t.cls=='S'&&t.cat!='Scout')?2:1,vt:t.vt||{},pc:dd,pa:0,pt:0,cost:0,ef:1+dd}}).filter(Boolean))}      // 26.5.9 the enemy's own luck: the Double damage of its units (the +5 % of the mounted Guardsmen); no bonuses, so no army chances
+    return{sw:1,name:nm,cls:t.cls||'M',cat:t.cat,ty:t.type,bs:!!t.beast,eng:false,gold:0,ci:DEFCAT.indexOf(t.cat),n,hp:t.hp,str:t.str,ms:1,vs:t.vs||[],spec:(t.cls=='S'&&t.cat!='Scout')?2:1,vt:t.vt||{},pc:0,pa:0,pt:0,cost:0,ef:1}}).filter(Boolean))}      // 26.5.10 the enemy's luck is not counted (the user)
 function renGold(P,O,l,c){const Q={...P,capA:c},res=solveM(Q,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]),L=ls.map(s=>THEO.mkStack(s.name,s.n,Q)),E=renEnemy(l);
   let g=0,gx=0,w=0,rd=0;E.forEach(e=>{const a=THEO.battle(L,e,null,{first:'A',expect:true,avg:true}),b=THEO.battle(L,e,null,{first:'B',expect:true,avg:true}),x=(reviveGold(L,a.lostBy)+reviveGold(L,b.lostBy))/2;g+=x;gx=Math.max(gx,x);w+=(a.win>0)+(b.win>0);rd=Math.max(rd,a.rd,b.rd)});
   return{c,g:E.length?g/E.length:0,gx,ok:w==2*E.length,w:w/2,n:E.length,rd}}
+const RENN=32;      // 26.5.10 the dice fights per scenario (half we strike first, half the enemy); the same dice for every army size, so the sizes compare fairly
+function renArmyL(P,O,c){const Q={...P,capA:c},res=solveM(Q,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]);return ls.map(s=>THEO.mkStack(s.name,s.n,Q))}
+function renGoldMC(P,O,l,c){const L=renArmyL(P,O,c),E=renEnemy(l);let g=0,w=0,n=0,worst=null;
+  E.forEach((e,i)=>{for(let k=0;k<RENN;k++){const seed=7919*(i+1)+104729*k+1,first=k%2?'B':'A',r=THEO.battle(L,e,THEO.rngMk(seed),{first}),x=reviveGold(L,r.lostBy);g+=x;n++;w+=r.win>0?1:0;if(!worst||x>worst.g)worst={g:x,i,seed,first,rd:r.rd,win:r.win>0}}});
+  return{c,g:n?g/n:0,ok:w==n,w,runs:n,n:E.length,worst}}
 const RENGM=new Map();
 function renGoldFit(P,O,l){if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;const key=JSON.stringify([P,l]);if(RENGM.has(key))return RENGM.get(key);
   const ev={},at=f=>{f=Math.round(Math.min(1,Math.max(0.02,f))*100)/100;if(!ev[f])ev[f]=renGold(P,O,l,Math.round(P.capA*f));return ev[f]};
   for(let f=0.1;f<=1.0001;f+=0.1)at(f);      // a coarse grid (10 %), then finer around the best (4 %, 2 %, 1 %)
   const best=()=>Object.values(ev).filter(r=>r.ok).sort((a,b)=>a.g-b.g)[0];
   for(const st of [0.04,0.02,0.01]){const b0=best();if(!b0)break;const f0=b0.c/P.capA;at(f0-st);at(f0+st)}
-  const b=best()||at(1);RENGM.set(key,b);if(RENGM.size>40)RENGM.delete(RENGM.keys().next().value);return b}
+  const top=Object.values(ev).filter(r=>r.ok).sort((a,b)=>a.g-b.g),cs=new Set();      // 26.5.10 the dice decide: the 3 best sizes of the average-luck search and the sizes around the best, fought with dice; the lowest average gold wins
+  top.slice(0,3).forEach(r=>cs.add(r.c));if(top[0])[-0.04,-0.02,0.02,0.04].forEach(d=>cs.add(Math.round(Math.min(1,Math.max(0.02,top[0].c/P.capA+d))*P.capA)));if(!cs.size)cs.add(P.capA);
+  const mc=[...cs].map(c=>renGoldMC(P,O,l,c)),ok=mc.filter(r=>r.ok).sort((a,b)=>a.g-b.g);
+  const b=ok[0]||renGoldMC(P,O,l,P.capA);RENGM.set(key,b);if(RENGM.size>40)RENGM.delete(RENGM.keys().next().value);return b}
 
 let RENGOLD=null;      // 26.6.0 the revive gold of the army shown against the chosen level (renGold)
 const renTarget=()=>0;      // 23.11.12: the Level box is removed - no target (RENLV is kept for later)      // the target of the chosen Level; 0 = no Level chosen (the box is empty)
@@ -2523,7 +2531,7 @@ function drawBR(){
   document.querySelectorAll('.ob').forEach(b=>{const on=b.dataset.o===OVK;b.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on))});
   if(!BRD){BRFXH='';fxPlace();return}
   if(KSLITE){BRFXH='';return}      // the first Killshot pass only finds the army: no report, no Random effects (the pass that is drawn builds them)
-  BRFXH='';const rep=BRD.fx?theoReport(BRD):OVK==='rep'?battleHtml(BRD.P,BRD.list,BRD.order,BRD.sc):'';      // 23.9.36 the battle report is built only while it is open (the Random effects block is inside it)      // always built: it also gives the Random effects block of the summary (One v. One with found stacks: a fight against the known enemy)
+  BRFXH='';const rep=BRD.rw?renReport(BRD.rw):BRD.fx?theoReport(BRD):OVK==='rep'?battleHtml(BRD.P,BRD.list,BRD.order,BRD.sc):'';      // 23.9.36 the battle report is built only while it is open (the Random effects block is inside it)      // always built: it also gives the Random effects block of the summary (One v. One with found stacks: a fight against the known enemy)
   {const kt=document.querySelector('#rsm [data-kt]');if(kt&&BRD.P.kill){const h=ksTile(BRD.P,BRD.list,BRD.order);if(h)kt.outerHTML=h}}      // the Killshot score follows the roll
   fxPlace();requestAnimationFrame(fxPlace);      // again after the summary is drawn
   if(OVK==='rep')$('br').innerHTML=(BRFXH&&fxOn(BRD.P)?BRFXH:'')+rep;
@@ -3101,6 +3109,7 @@ function calcRun0(){
   let RWB=null;if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'';if(l&&RENREP[l]){const ls=[...A,...Mo,...U.list],ge=renEngR(P,ls);if(RENREP[l].some(r=>renWallUnk(r)||renWallHP(r)>ge[0]))RWB=ls.filter(s=>s.n>0).reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null)}}      // 26.5.4 Renegades: when a wall of the level may stand (the engineers' 95 % low end falls short of it), the wall kills our biggest-health stack before the fight: the damage, the strikes and the Battle report are for the fight without it
   const SCF=score(P,[...A,...Mo,...U.list],[...st.so,...U.ord]),sc=RWB?score(P,[...A,...Mo,...U.list].filter(s=>s!==RWB),[...st.so,...U.ord]):SCF;
   BRD={P,list:[...A,...Mo,...U.list].filter(s=>s!==RWB),order:[...st.so,...U.ord],sc,fx};
+  if(RENGOLD&&RENGOLD.worst){const l=$('renLv').value,w=RENGOLD.worst;BRD.rw={P,l,camp:w.i+1,g:w.g,seed:w.seed,first:w.first,L:[...A,...Mo,...U.list].filter(s=>s.n>0&&TRN[s.name]).map(s=>THEO.mkStack(s.name,s.n,P)),E:renEnemy(l)[w.i]}}      // 26.5.10 the Battle report shows the worst case of the dice fights
   if(KSLITE)return;      // 23.9.36 the first Killshot pass only finds the army (which rules the Killshot uses): nothing more is built
   trackUse(P);
   K4OK=false;K4LO=3;{const e=ATK=='epics'&&!P.ren&&!P.cp&&!P.one&&!P.pm?EPICS.find(x=>x.n==$('epic').value):null;
@@ -3180,7 +3189,7 @@ function calcRun0(){
     const ge=renEngR(P,ls);RTILE={d:rr(SCF),d2:rr(s2),g:ge[0],ge};      // 26.5.2 the walls fall when the engineers' bad luck damage (26.5.3: the low end of their 95 % range) beats them      // the stacks shown (26.3.0: with just enough Leadership when a level is chosen)
     const F=RENCUT?RENCUT.full:null;REND=F?rr(F.sc):RTILE.d;REN2=F?rr(F.s2):RTILE.d2;RENG=F?F.eng0:RTILE.g}      // 26.3.0 the level chooser (its damage rows and the recommendation) always counts the whole Leadership
   if(P.ren){const l=$('renLv')?$('renLv').value:'',r=l?renRange(l):null;if(r){const T=RTILE,w=renWalls(l,T.g),kb=RENREP[l].filter(x=>renHP(x)<=(!renWallUnk(x)&&renWallHP(x)<=T.g?T.d[0]:T.d2[0])).length;scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>',r.lo==r.hi?fmt(r.lo):rg(r.lo,r.hi),'<span>Troops '+kb+' / '+RENREP[l].length+'</span>'+(wr=>wr.length?'<br><span class="stwl" title="Walls health">'+RWALL+'<span data-notr>'+(Math.min(...wr)==Math.max(...wr)?fmt(wr[0]):rg(Math.min(...wr),Math.max(...wr)))+'</span></span>':'')(RENREP[l].filter(x=>!renWallUnk(x)).map(renWallHP))+'<br><span>Walls '+w.k+' / '+w.n+'</span>')}}      // 26.5.1 the walls' health range of the level and the engineers' damage (99 % range) of the stacks shown      // 26.2.17 no average silver, no Leadership line in the tile (the Soldiers list shows the Leadership used)      // 26.3.0 the tile counts the stacks shown; with just enough Leadership it says how much of it they use      // 24.15.0 Renegades with a Level: the tile of the level (the Exiles' Grove picture): the range of the enemy's total health and in how many of its scenarios the engineers kill the walls before the battle
-  $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${(RENGOLD?tile('','Revive cost',kmb(RENGOLD.g),'average of '+RENGOLD.n+' camps \u00b7 highest <span data-notr>'+kmb(RENGOLD.gx)+'</span>'+(RENGOLD.ok?'':'<br>won '+RENGOLD.w+' / '+RENGOLD.n)):tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,''))}${tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?(P.ren?'99':'95')+' % range \u00b7 average '+fmt(sc.dmg)+(P.ren&&RTILE&&RTILE.ge[1]>0?'<br><span class="stwl" title="Engineers damage">'+RCANNON+'<span data-notr>'+(RTILE.ge[0]==RTILE.ge[1]?fmt(RTILE.ge[0]):rg(RTILE.ge[0],RTILE.ge[1]))+'</span></span><br>95 % range \u00b7 average '+fmt(RTILE.ge[2]):''):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
+  $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${(RENGOLD?tile('','Revive cost',kmb(RENGOLD.g),'average of '+RENGOLD.n+' camps<br>worst case <span data-notr>'+kmb(RENGOLD.worst.g)+'</span>'+(RENGOLD.ok?'':'<br>won '+RENGOLD.w+' / '+RENGOLD.runs)):tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,''))}${tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?(P.ren?'99':'95')+' % range \u00b7 average '+fmt(sc.dmg)+(P.ren&&RTILE&&RTILE.ge[1]>0?'<br><span class="stwl" title="Engineers damage">'+RCANNON+'<span data-notr>'+(RTILE.ge[0]==RTILE.ge[1]?fmt(RTILE.ge[0]):rg(RTILE.ge[0],RTILE.ge[1]))+'</span></span><br>95 % range \u00b7 average '+fmt(RTILE.ge[2]):''):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
   $('res').innerHTML=secs;
   if(!PICSOK&&!PICSP)setTimeout(()=>picsLoad(),1500);      // 23.9.38 the pictures come in the background after the first result
   {const q=++KSDSEQ;if(ksLater&&mkST)setTimeout(()=>{if(q!==KSDSEQ)return;const el=document.querySelector('#rsm [data-ksd]');if(el){const h=mkST(true);if(h)el.outerHTML=h}},30)}      // 23.9.38 the killshot number later (a newer calculation cancels it)
@@ -3627,16 +3636,20 @@ function theoDying(c){const d=theoFightData(c,true),by={},first=[],cnt={},dead={
   d.log.forEach(([rr,side,a,t,dmg,k,lf])=>{if(side!='B')return;if(!(t in cnt)){cnt[t]=0;first.push([t,rr])}cnt[t]++;left[t]=lf;if(lf==0&&!dead[t])dead[t]=rr});
   const row=(i,n,t)=>`<div class="oi"><span class="no${i>98?' wd':''}">${i}</span>${tic(n)}<span class="nm">${esc(n)} <small class="mu">${theoInfo(by[n],d.P)}<br>${tnum(by[n].n)} units \u00b7 ${t}</small></span></div>`,rest=d.L.filter(s=>!(s.name in cnt));
   return first.map(([t,rr],i)=>row(i+1,t,`first hit in round ${rr}, hit ${cnt[t]} ${cnt[t]==1?'time':'times'}`+(dead[t]?`, destroyed in round ${dead[t]}`:''))).join('')+rest.map((s,i)=>row(first.length+i+1,s.name,'not hit')).join('')}
-function theoReport(B){const c=B.fx,{P,E,L,log,r}=theoFightData(c),num=tnum;
+function theoReport(B){return theoReportD(theoFightData(B.fx),THEOEXP)}
+// 26.5.10 Renegades with a level chosen: the worst case of the dice fights (the most revive gold), told as the One v. One report
+function renReport(w){const log=[],r=THEO.battle(w.L,w.E,THEO.rngMk(w.seed),{first:w.first,log}),h=theoReportD({P:w.P,E:w.E,L:w.L,log,r},false);BRFXH='';
+  return '<p class="mu brwc">Worst case of the dice fights: camp '+w.camp+' of level '+w.l+', '+(w.first=='A'?'we strike first':'the enemy strikes first')+'.</p>'+h}
+function theoReportD(D,EXP){const {P,E,L,log,r}=D,num=tnum;
   const hp={A:{},B:{}},st={A:{},B:{}};L.forEach(s=>{hp.A[s.name]=s.hp;st.A[s.name]=s.n});E.forEach(s=>{hp.B[s.name]=s.hp;st.B[s.name]=s.n});
   const XP='M4.1 5.9C6.9 6.9 9.5 8.6 11.7 11.5C14 14.4 17.2 17.4 20.3 18.9M4.7 4.8C7.6 7.3 10.2 9.4 12.4 12.1C14.6 14.8 17.3 17.9 19.4 20.2M19.5 4.3C16.9 6.7 13.9 9.6 11.2 12.9C8.8 15.8 6.6 18.4 4.3 19.9M20.2 5.2C17.3 8.1 14.4 11.4 12 14.2C10 16.5 7.6 19.2 5.2 20.7',X='<svg class="bx" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+XP+'" stroke="rgba(0,0,0,.5)" stroke-width="3.6"/><path d="'+XP+'" stroke="#e5402a" stroke-width="1.7"/></g></svg>';
   const dmB=v=>v>=1e9?Math.round(v/1e9).toLocaleString('en-US')+'B':Math.round(v/1e6).toLocaleString('en-US')+'M';      // the damage in billions: the line stays short
   const img=n=>MICN[n]?`<img class="ic2" src="${MICN[n]}" alt="">`:ICD[n]?`<img class="ic2" src="${ICD[n]}" alt="">`:'<span class="ic2"></span>';
   const sm={A:{},B:{}};L.forEach(s=>sm.A[s.name]=s);E.forEach(s=>sm.B[s.name]=s);
   const fxv={A:[0,0],B:[0,0]},fxa={A:[0,0],B:[0,0]};      // rolled and average double damage / double strikes per side, counted over the strikes of this fight
-  log.forEach(x=>{const q=sm[x[1]][x[2]];if(q&&!(x[9]>0)){fxa[x[1]][0]+=(1-(1-q.pc)*(1-q.pa))*(1+q.pt);fxa[x[1]][1]+=q.pt}if(!THEOEXP){if(x[8]>1)fxv[x[1]][0]++;if(x[9]>0)fxv[x[1]][1]++}});
-  const fxo=(k,n)=>` (ours ${brA(THEOEXP?fxa.A[k]:fxv.A[k])})`;
-  BRFXH=brFxBox(THEOEXP,[[fxv.A[0]+fxv.B[0],fxa.A[0]+fxa.B[0],'double damage',fxo(0)],[fxv.A[1]+fxv.B[1],fxa.A[1]+fxa.B[1],'double strikes',fxo(1)]],'');
+  log.forEach(x=>{const q=sm[x[1]][x[2]];if(q&&!(x[9]>0)){fxa[x[1]][0]+=(1-(1-q.pc)*(1-q.pa))*(1+q.pt);fxa[x[1]][1]+=q.pt}if(!EXP){if(x[8]>1)fxv[x[1]][0]++;if(x[9]>0)fxv[x[1]][1]++}});
+  const fxo=(k,n)=>` (ours ${brA(EXP?fxa.A[k]:fxv.A[k])})`;
+  BRFXH=brFxBox(EXP,[[fxv.A[0]+fxv.B[0],fxa.A[0]+fxa.B[0],'double damage',fxo(0)],[fxv.A[1]+fxv.B[1],fxa.A[1]+fxa.B[1],'double strikes',fxo(1)]],'');
   let rd=-1,h='<div class="br">';
   log.forEach(([rr,side,a,t,dmg,k,left,before,m1,m2,p0])=>{
     if(rr!==rd){rd=rr;h+=rd==0?`<div class="brh">Siege</div>`:`<div class="brh">Round ${rd}</div>`}
