@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.12';
+const APP_VERSION='26.5.13';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -357,48 +357,18 @@ const renRange=l=>{const h=(RENREP[l]||[]).map(renHP);return h.length?{lo:Math.m
 // 26.3.0 Renegades with a level chosen: just enough Leadership - the smallest Leadership whose 99 % bad luck damage (reached in 99 of 100 fights) still beats every scenario of the level; a scenario whose walls the engineers can not bring down is checked without our biggest stack (the walls kill it before the battle)
 const RZ99=2.326;
 const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=renWallVic(ls);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls),eng0:renEngLo(P,ls)}};
+const renWallVic=ls=>{const a=ls.filter(s=>s.n>0),m=a.filter(s=>{const t=TRN[s.name]||RENX[s.name];return t&&t.cat=='Mounted'}),hb=x=>x.reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return hb(m)||hb(a)};      // 26.5.12 the stack the walls kill before the battle when they stand: the healthiest mounted stack (the user; the walls' biggest bonus is against mounted), else the healthiest stack
 const renOk=(l,a)=>{const lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd;return (RENREP[l]||[]).every(r=>renHP(r)<=(!renWallUnk(r)&&renWallHP(r)<=a.eng0?lo:lo2))};      // 26.5.7 every scenario on its own: a scenario whose wall may stand (the engineers' 95 % low end falls short of it) is beaten by the army without our biggest stack (the wall kills it), the others by the whole army - 99 % bad luck      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
 const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).length;      // in how many scenarios the walls fall with the damage d
-// 26.6.0 Renegades with a level chosen: the army that costs the least revive gold. Every scenario of the level is fought by the battle engine (the walls first, then round after round until one
-// side is dead; with the average luck (26.5.9): every strike deals its average with Double damage and Double strike; we strike first and the enemy strikes first, the average of the two); the enemy has the plain values of its units (their own bonuses against our troops, the
-// Specialists x2 as against players). The Leadership is searched (the monsters and the mercenaries follow its health level): the least average full revive gold of the level's scenarios, every
-// scenario won with both starts; when no Leadership wins them all, the whole Leadership.
-const renWallVic=ls=>{const a=ls.filter(s=>s.n>0),m=a.filter(s=>{const t=TRN[s.name]||RENX[s.name];return t&&t.cat=='Mounted'}),hb=x=>x.reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return hb(m)||hb(a)};      // 26.5.12 the stack the walls kill before the battle when they stand: the healthiest mounted stack (the user; the walls' biggest bonus is against mounted), else the healthiest stack
-const RENE={};
-function renEnemy(l){if(RENE[l])return RENE[l];
-  return RENE[l]=(RENREP[l]||[]).map(s=>s.split(',').map(x=>{const i=x.lastIndexOf(':'),nm=x.slice(0,i),n=+x.slice(i+1),w=RENWALL[nm];
-    if(w)return{sw:1,name:nm,wall:true,cls:'X',cat:'',ci:4,n,hp:w.hp,str:w.str,ms:1,vs:w.vs,spec:1,vt:{},pc:0,pa:0,pt:0,ef:1,gold:0,cost:0};
-    const t=TRN[nm]||RENX[nm];if(!t)return null;
-    return{sw:1,name:nm,cls:t.cls||'M',cat:t.cat,ty:t.type,bs:!!t.beast,eng:false,gold:0,ci:DEFCAT.indexOf(t.cat),n,hp:t.hp,str:t.str,ms:1,vs:t.vs||[],spec:(t.cls=='S'&&t.cat!='Scout')?2:1,vt:t.vt||{},pc:0,pa:0,pt:0,cost:0,ef:1}}).filter(Boolean))}      // 26.5.10 the enemy's luck is not counted (the user)
-function renGold(P,O,l,c){const Q={...P,capA:c},res=solveM(Q,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]),L=ls.map(s=>THEO.mkStack(s.name,s.n,Q)),E=renEnemy(l);
-  let g=0,gx=0,w=0,rd=0;E.forEach(e=>{const a=THEO.battle(L,e,null,{first:'A',expect:true,avg:true}),b=THEO.battle(L,e,null,{first:'B',expect:true,avg:true}),x=(reviveGold(L,a.lostBy)+reviveGold(L,b.lostBy))/2;g+=x;gx=Math.max(gx,x);w+=(a.win>0)+(b.win>0);rd=Math.max(rd,a.rd,b.rd)});
-  return{c,g:E.length?g/E.length:0,gx,ok:w==2*E.length,w:w/2,n:E.length,rd}}
-// 26.5.11 the expected revive gold of an army against one camp, without dice fights (the user): which of our stacks die is known (the battle engine, the enemy's plain damage),
-// the luck only decides three chances: the walls stand (the engineers' damage, a normal spread around its average, vs the walls' health), round 1 is won (our round-1 damage vs the camp's troops' health),
-// and so the cost: the round-1 losses + (if round 1 is not won) the losses of the next rounds + (if the walls stand) the stack they kill (our biggest-health stack; the fight goes on without it)
-const RNC=z=>{const t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2),p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};      // the normal distribution: the chance of a value below z spreads
-const RLUCK=(m,sd,x)=>sd>0?RNC((m-x)/sd):(m>=x?1:0);      // the chance that a damage with this average and spread reaches x
-function renEngS(P,L){let m=0,v=0,b0=0;L.forEach(s=>{const t=TRN[s.name];if(!t||t.cls!='E'||!(s.n>0))return;const x=mults(t,P),b=s.n*t.str*20*(x[1]+(t.vs[4]||0)),p=Math.min(1,ddp(t,P)),q=Math.min(1,dst(t,P)),e1=(1+p)*(1+q),e2=(1+3*p)*(1+3*q);b0+=b;m+=b*e1;v+=b*b*Math.max(0,e2-e1*e1)});return{m,sd:Math.sqrt(v),b0}}
-function renRoundGold(L,E,o){const log=[],r=THEO.battle(L,E,null,{...o,log}),ix={};L.forEach((s,i)=>ix[s.name]=i);const g1=L.map(()=>0),g2=L.map(()=>0);
-  log.forEach(x=>{if(x[1]!='B'||!(x[0]>=1))return;const i=ix[x[3]];if(i===undefined)return;(x[0]==1?g1:g2)[i]+=x[5]});return{g1:reviveGold(L,g1),g2:reviveGold(L,g2),win:r.win>0,rd:r.rd}}
-function renGold(P,O,l,c){const Q={...P,capA:c},res=solveM(Q,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]),od=[...res.st.so,...res.U.ord];
-  const big=renWallVic(ls),ls2=ls.filter(s=>s!==big),sc=score(Q,ls,od),s2=score(Q,ls2,od),L=ls.map(s=>THEO.mkStack(s.name,s.n,Q)),L2=L.filter((s,i)=>ls[i]!==big),eg=renEngS(Q,ls);
-  const gBig=big?reviveGold(L,L.map((s,i)=>ls[i]===big?s.n:0)):0;
-  let tot=0,ok=true,worst=null;const R=RENREP[l]||[],Es=renEnemy(l);
-  R.forEach((rep,k)=>{const E=Es[k].filter(s=>!s.wall),H=renHP(rep),W=renWallUnk(rep)?0:renWallHP(rep),pw=W>0&&W>eg.b0?1-RLUCK(eg.m,eg.sd,W):0;      // pw: the chance the walls stand (never when the engineers' plain damage beats them)
-    const side=(LL,S)=>{const p1=RLUCK(S.dmg,S.sd,H);let e=0,bad=0,win=true,rd=0;['A','B'].forEach(f=>{const a=renRoundGold(LL,E,{first:f,expect:true,avg:true}),b=renRoundGold(LL,E,{first:f,expect:true});e+=(a.g1+(1-p1)*b.g2)/2;bad=Math.max(bad,b.g1+b.g2);win=win&&a.win&&b.win;rd=Math.max(rd,b.rd)});return{e,bad,win,p1,rd}};      // the round-1 losses with the average luck; the next rounds' losses from the fight with no luck (the worst luck: the luck only adds damage)
-    const F=side(L,sc),N=pw>0?side(L2,s2):null,e=(1-pw)*F.e+(N?pw*(gBig+N.e):0);tot+=e;if(!F.win||(N&&!N.win))ok=false;
-    const wc=N?{g:gBig+N.bad,k,wall:true,rd:N.rd}:{g:F.bad,k,wall:false,rd:F.rd};if(!worst||wc.g>worst.g)worst=wc});
-  return{c,g:R.length?tot/R.length:0,ok,n:R.length,worst,big:big&&big.name}}
-const RENGM=new Map();
-function renGoldFit(P,O,l){if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;const key=JSON.stringify([P,l]);if(RENGM.has(key))return RENGM.get(key);
-  const ev={},at=f=>{f=Math.round(Math.min(1,Math.max(0.02,f))*100)/100;if(!ev[f])ev[f]=renGold(P,O,l,Math.round(P.capA*f));return ev[f]};
-  for(let f=0.1;f<=1.0001;f+=0.1)at(f);      // a coarse grid (10 %), then finer around the best (4 %, 2 %, 1 %)
-  const best=()=>Object.values(ev).filter(r=>r.ok).sort((a,b)=>a.g-b.g)[0];
-  for(const st of [0.04,0.02,0.01]){const b0=best();if(!b0)break;const f0=b0.c/P.capA;at(f0-st);at(f0+st)}
-  const b=best()||at(1);RENGM.set(key,b);if(RENGM.size>40)RENGM.delete(RENGM.keys().next().value);return b}
-
-let RENGOLD=null;      // 26.6.0 the revive gold of the army shown against the chosen level (renGold)
+function renFit(P,O,l){      // the Leadership to use, or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
+  if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;      // 26.5.13 only the troops decide (the user): every scenario beaten with 99 % bad luck; a scenario whose walls may stand (the engineers' 95 % low end falls short of them) without the stack the walls kill; the walls no longer pull the Leadership up
+  const full=renArmy(P,solveM(P,O));if(!renOk(l,full))return null;
+  const at=c=>{const Q={...P,capA:c};return renOk(l,renArmy(Q,solveM(Q,O)))};
+  const need=Math.max(...RENREP[l].map(renHP)),low=full.sc.dmg-RZ99*full.sc.sd;
+  let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,need/Math.max(low,1)));      // the damage grows about as the Leadership: a first guess, then a bracket of 3 % around it
+  if(g<P.capA){if(at(g)){hi=g;const g2=Math.round(g*0.97);if(at(g2))hi=g2;else lo=g2}else{lo=g;const g2=Math.min(P.capA,Math.round(g*1.03));if(g2<P.capA&&at(g2))hi=g2;else lo=Math.max(lo,g2==P.capA?g:g2)}}
+  for(let k=0;k<12&&hi-lo>Math.max(1,P.capA*0.0005);k++){const m=Math.round((lo+hi)/2);if(at(m))hi=m;else lo=m}
+  return hi<P.capA?hi:null}
 const renTarget=()=>0;      // 23.11.12: the Level box is removed - no target (RENLV is kept for later)      // the target of the chosen Level; 0 = no Level chosen (the box is empty)
 const tempNorm=x=>{const n=parseFloat(String(x).replace(/,/g,''));return String(isFinite(n)&&n>0?Math.min(45,Math.floor(n+1e-9)):0)};      // 14.20: the Temple is a select 0-45 now; a value saved or imported by an older version (a typed number: 30.9, 100, empty) becomes what the box used to count: cut to a whole number, 45 at most, empty / 0 / not a number = 0
 const templeLv=()=>Math.min(45,Math.floor(v('temple')+1e-9));      // the level in the Temple box: 45 at most, 0 (or empty) = no Temple, no reduction
@@ -2541,7 +2511,7 @@ function drawBR(){
   document.querySelectorAll('.ob').forEach(b=>{const on=b.dataset.o===OVK;b.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on))});
   if(!BRD){BRFXH='';fxPlace();return}
   if(KSLITE){BRFXH='';return}      // the first Killshot pass only finds the army: no report, no Random effects (the pass that is drawn builds them)
-  BRFXH='';const rep=BRD.rw?renReport(BRD.rw):BRD.fx?theoReport(BRD):OVK==='rep'?battleHtml(BRD.P,BRD.list,BRD.order,BRD.sc):'';      // 23.9.36 the battle report is built only while it is open (the Random effects block is inside it)      // always built: it also gives the Random effects block of the summary (One v. One with found stacks: a fight against the known enemy)
+  BRFXH='';const rep=BRD.fx?theoReport(BRD):OVK==='rep'?battleHtml(BRD.P,BRD.list,BRD.order,BRD.sc):'';      // 23.9.36 the battle report is built only while it is open (the Random effects block is inside it)      // always built: it also gives the Random effects block of the summary (One v. One with found stacks: a fight against the known enemy)
   {const kt=document.querySelector('#rsm [data-kt]');if(kt&&BRD.P.kill){const h=ksTile(BRD.P,BRD.list,BRD.order);if(h)kt.outerHTML=h}}      // the Killshot score follows the roll
   fxPlace();requestAnimationFrame(fxPlace);      // again after the summary is drawn
   if(OVK==='rep')$('br').innerHTML=(BRFXH&&fxOn(BRD.P)?BRFXH:'')+rep;
@@ -3105,8 +3075,8 @@ function calcRun0(){
   //      // the Against box that does not count in the chosen view is hidden and its inputs are disabled
   if(!RENEGADES()&&$('mode').value=='ren'){$('mode').value='max';SO=[]}      // Renegades is off: a tab saved in it falls back to Max damage
   {const rb=document.querySelector('.cm[data-m=ren]');if(rb){rb.disabled=!RENEGADES()}}
-  const P=getP();let RENCUT=null;RENGOLD=null;
-  if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'',G=l&&RENREP[l]?renGoldFit(P,O,l):null,c=G&&G.c<P.capA?G.c:null;if(G)RENGOLD=G;if(c!=null){RENCUT={l,cap:P.capA,use:c,full:renArmy(P,solveM(P,O))};P.capA=c;P.capA0=RENCUT.cap}}      // 26.6.0 a Renegades level chosen: the Leadership that costs the least revive gold over the level's scenarios
+  const P=getP();let RENCUT=null;
+  if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'',c=l&&RENREP[l]?renFit(P,O,l):null;if(c!=null){RENCUT={l,cap:P.capA,use:c,full:renArmy(P,solveM(P,O))};P.capA=c;P.capA0=RENCUT.cap}}      // 26.3.0 a Renegades level chosen: the stacks use just enough Leadership
   const {st,A,Mo,U}=solveM(P,O);
   const fx0=P.mon?theoFix(P):null,fx=fx0&&!fx0.res.none?fx0:null;if(fx0)theoApply(fx0,st,U);      // 21.6.2 One v. One: the stacks the simulator found go into the Result. fx0.res.none (Attack monsters, 23.2.32): no army can be built - the Result stays, with 0 units everywhere, so a troop that was turned off can be turned on again
   SO=st.so;
@@ -3119,7 +3089,6 @@ function calcRun0(){
   let RWB=null;if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'';if(l&&RENREP[l]){const ls=[...A,...Mo,...U.list],ge=renEngR(P,ls);if(RENREP[l].some(r=>renWallUnk(r)||renWallHP(r)>ge[0]))RWB=renWallVic(ls)}}      // 26.5.4 Renegades: when a wall of the level may stand (the engineers' 95 % low end falls short of it), the wall kills our biggest-health stack before the fight: the damage, the strikes and the Battle report are for the fight without it
   const SCF=score(P,[...A,...Mo,...U.list],[...st.so,...U.ord]),sc=RWB?score(P,[...A,...Mo,...U.list].filter(s=>s!==RWB),[...st.so,...U.ord]):SCF;
   BRD={P,list:[...A,...Mo,...U.list].filter(s=>s!==RWB),order:[...st.so,...U.ord],sc,fx};
-  if(RENGOLD&&RENGOLD.worst){const l=$('renLv').value,w=RENGOLD.worst,ls=[...A,...Mo,...U.list].filter(s=>s.n>0&&TRN[s.name]&&!(w.wall&&s.name===RENGOLD.big));BRD.rw={P,l,camp:w.k+1,g:w.g,wall:w.wall?RENGOLD.big:null,L:ls.map(s=>THEO.mkStack(s.name,s.n,P)),E:renEnemy(l)[w.k].filter(s=>!s.wall)}}      // 26.5.11 the Battle report shows the worst case: the most expensive camp, the walls standing (they kill our biggest stack), no luck, the enemy strikes first
   if(KSLITE)return;      // 23.9.36 the first Killshot pass only finds the army (which rules the Killshot uses): nothing more is built
   trackUse(P);
   K4OK=false;K4LO=3;{const e=ATK=='epics'&&!P.ren&&!P.cp&&!P.one&&!P.pm?EPICS.find(x=>x.n==$('epic').value):null;
@@ -3199,7 +3168,7 @@ function calcRun0(){
     const ge=renEngR(P,ls);RTILE={d:rr(SCF),d2:rr(s2),g:ge[0],ge};      // 26.5.2 the walls fall when the engineers' bad luck damage (26.5.3: the low end of their 95 % range) beats them      // the stacks shown (26.3.0: with just enough Leadership when a level is chosen)
     const F=RENCUT?RENCUT.full:null;REND=F?rr(F.sc):RTILE.d;REN2=F?rr(F.s2):RTILE.d2;RENG=F?F.eng0:RTILE.g}      // 26.3.0 the level chooser (its damage rows and the recommendation) always counts the whole Leadership
   if(P.ren){const l=$('renLv')?$('renLv').value:'',r=l?renRange(l):null;if(r){const T=RTILE,w=renWalls(l,T.g),kb=RENREP[l].filter(x=>renHP(x)<=(!renWallUnk(x)&&renWallHP(x)<=T.g?T.d[0]:T.d2[0])).length;scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>',r.lo==r.hi?fmt(r.lo):rg(r.lo,r.hi),'<span>Troops '+kb+' / '+RENREP[l].length+'</span>'+(wr=>wr.length?'<br><span class="stwl" title="Walls health">'+RWALL+'<span data-notr>'+(Math.min(...wr)==Math.max(...wr)?fmt(wr[0]):rg(Math.min(...wr),Math.max(...wr)))+'</span></span>':'')(RENREP[l].filter(x=>!renWallUnk(x)).map(renWallHP))+'<br><span>Walls '+w.k+' / '+w.n+'</span>')}}      // 26.5.1 the walls' health range of the level and the engineers' damage (99 % range) of the stacks shown      // 26.2.17 no average silver, no Leadership line in the tile (the Soldiers list shows the Leadership used)      // 26.3.0 the tile counts the stacks shown; with just enough Leadership it says how much of it they use      // 24.15.0 Renegades with a Level: the tile of the level (the Exiles' Grove picture): the range of the enemy's total health and in how many of its scenarios the engineers kill the walls before the battle
-  $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${(RENGOLD?tile('','Revive cost',kmb(RENGOLD.g),'average of '+RENGOLD.n+' camps<br>worst case <span data-notr>'+kmb(RENGOLD.worst.g)+'</span>'):tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,''))}${tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?(P.ren?'99':'95')+' % range \u00b7 average '+fmt(sc.dmg)+(P.ren&&RTILE&&RTILE.ge[1]>0?'<br><span class="stwl" title="Engineers damage">'+RCANNON+'<span data-notr>'+(RTILE.ge[0]==RTILE.ge[1]?fmt(RTILE.ge[0]):rg(RTILE.ge[0],RTILE.ge[1]))+'</span></span><br>95 % range \u00b7 average '+fmt(RTILE.ge[2]):''):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
+  $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,'')}${tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?(P.ren?'99':'95')+' % range \u00b7 average '+fmt(sc.dmg)+(P.ren&&RTILE&&RTILE.ge[1]>0?'<br><span class="stwl" title="Engineers damage">'+RCANNON+'<span data-notr>'+(RTILE.ge[0]==RTILE.ge[1]?fmt(RTILE.ge[0]):rg(RTILE.ge[0],RTILE.ge[1]))+'</span></span><br>95 % range \u00b7 average '+fmt(RTILE.ge[2]):''):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
   $('res').innerHTML=secs;
   if(!PICSOK&&!PICSP)setTimeout(()=>picsLoad(),1500);      // 23.9.38 the pictures come in the background after the first result
   {const q=++KSDSEQ;if(ksLater&&mkST)setTimeout(()=>{if(q!==KSDSEQ)return;const el=document.querySelector('#rsm [data-ksd]');if(el){const h=mkST(true);if(h)el.outerHTML=h}},30)}      // 23.9.38 the killshot number later (a newer calculation cancels it)
@@ -3267,7 +3236,7 @@ function pickTarget(a,D,ex){let b=null,bs=-1,bb=0,bh=0;
   return b}
 // one battle. A = our stacks, B = the enemy. The strongest (units x strength, no squad bonus, no Specialists doubling) of the stacks that have not struck in this round strikes next; the sides alternate; round 1 is opened by `first`, every later round by the side that ran out of stacks first. o.log / o.snap record the report
 function battle(A0,B0,rng,o){o=o||{};const A=clone(A0),B=clone(B0),first=o.first||(rng?(rng()<0.5?'A':'B'):'A');
-  if(o.expect&&!o.avg){A.forEach(s=>{s.ef=1});B.forEach(s=>{s.ef=1})}      // 26.5.9 o.avg: the average luck (every strike x its ef = the average of its Double damage and Double strike)      // "No random effect" is plain in every report: every strike deals its real damage (the averaged damage is only for our own ordering); the dice roll the effects
+  if(o.expect){A.forEach(s=>{s.ef=1});B.forEach(s=>{s.ef=1})}      // "No random effect" is plain in every report: every strike deals its real damage (the averaged damage is only for our own ordering); the dice roll the effects
   // the health of a stack is ONE pool (the real report: the last strike on the Bear dealt 20,344,500 = what the pool had left, 309 units with a wounded one among them): damage is taken off the pool, the units alive = the pool / the health of a unit, rounded UP; the strike is the units alive
   A.forEach(s=>{s.p=s.n*s.hp});B.forEach(s=>{s.p=s.n*s.hp});const take=(d,dm)=>{const n0=d.n;d.p=Math.max(0,d.p-dm);d.n=d.p>0?Math.min(n0,Math.ceil(d.p/d.hp-1e-9)):0;return n0-d.n};      // round 1: a coin toss (Battle rules) unless the caller names the side; from round 2 the side that did NOT make the last strike of the previous round starts
   const alive=L=>L.some(s=>s.n>0);let rd=0,nextStart=first=='A'?'B':'A';      // the engineers strike the wall first and then fight in the battle like the other stacks (real report)
@@ -3646,20 +3615,16 @@ function theoDying(c){const d=theoFightData(c,true),by={},first=[],cnt={},dead={
   d.log.forEach(([rr,side,a,t,dmg,k,lf])=>{if(side!='B')return;if(!(t in cnt)){cnt[t]=0;first.push([t,rr])}cnt[t]++;left[t]=lf;if(lf==0&&!dead[t])dead[t]=rr});
   const row=(i,n,t)=>`<div class="oi"><span class="no${i>98?' wd':''}">${i}</span>${tic(n)}<span class="nm">${esc(n)} <small class="mu">${theoInfo(by[n],d.P)}<br>${tnum(by[n].n)} units \u00b7 ${t}</small></span></div>`,rest=d.L.filter(s=>!(s.name in cnt));
   return first.map(([t,rr],i)=>row(i+1,t,`first hit in round ${rr}, hit ${cnt[t]} ${cnt[t]==1?'time':'times'}`+(dead[t]?`, destroyed in round ${dead[t]}`:''))).join('')+rest.map((s,i)=>row(first.length+i+1,s.name,'not hit')).join('')}
-function theoReport(B){return theoReportD(theoFightData(B.fx),THEOEXP)}
-// 26.5.10 Renegades with a level chosen: the worst case of the dice fights (the most revive gold), told as the One v. One report
-function renReport(w){const log=[],r=THEO.battle(w.L,w.E,null,{first:'B',expect:true,log}),h=theoReportD({P:w.P,E:w.E,L:w.L,log,r},true);BRFXH='';
-  return '<p class="mu brwc">Worst case: camp '+w.camp+' of level '+w.l+', no luck, the enemy strikes first.'+(w.wall?'</p><p class="mu brwc">The walls stand and kill '+esc(w.wall)+' before the battle.':'')+'</p>'+h}
-function theoReportD(D,EXP){const {P,E,L,log,r}=D,num=tnum;
+function theoReport(B){const c=B.fx,{P,E,L,log,r}=theoFightData(c),num=tnum;
   const hp={A:{},B:{}},st={A:{},B:{}};L.forEach(s=>{hp.A[s.name]=s.hp;st.A[s.name]=s.n});E.forEach(s=>{hp.B[s.name]=s.hp;st.B[s.name]=s.n});
   const XP='M4.1 5.9C6.9 6.9 9.5 8.6 11.7 11.5C14 14.4 17.2 17.4 20.3 18.9M4.7 4.8C7.6 7.3 10.2 9.4 12.4 12.1C14.6 14.8 17.3 17.9 19.4 20.2M19.5 4.3C16.9 6.7 13.9 9.6 11.2 12.9C8.8 15.8 6.6 18.4 4.3 19.9M20.2 5.2C17.3 8.1 14.4 11.4 12 14.2C10 16.5 7.6 19.2 5.2 20.7',X='<svg class="bx" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+XP+'" stroke="rgba(0,0,0,.5)" stroke-width="3.6"/><path d="'+XP+'" stroke="#e5402a" stroke-width="1.7"/></g></svg>';
   const dmB=v=>v>=1e9?Math.round(v/1e9).toLocaleString('en-US')+'B':Math.round(v/1e6).toLocaleString('en-US')+'M';      // the damage in billions: the line stays short
   const img=n=>MICN[n]?`<img class="ic2" src="${MICN[n]}" alt="">`:ICD[n]?`<img class="ic2" src="${ICD[n]}" alt="">`:'<span class="ic2"></span>';
   const sm={A:{},B:{}};L.forEach(s=>sm.A[s.name]=s);E.forEach(s=>sm.B[s.name]=s);
   const fxv={A:[0,0],B:[0,0]},fxa={A:[0,0],B:[0,0]};      // rolled and average double damage / double strikes per side, counted over the strikes of this fight
-  log.forEach(x=>{const q=sm[x[1]][x[2]];if(q&&!(x[9]>0)){fxa[x[1]][0]+=(1-(1-q.pc)*(1-q.pa))*(1+q.pt);fxa[x[1]][1]+=q.pt}if(!EXP){if(x[8]>1)fxv[x[1]][0]++;if(x[9]>0)fxv[x[1]][1]++}});
-  const fxo=(k,n)=>` (ours ${brA(EXP?fxa.A[k]:fxv.A[k])})`;
-  BRFXH=brFxBox(EXP,[[fxv.A[0]+fxv.B[0],fxa.A[0]+fxa.B[0],'double damage',fxo(0)],[fxv.A[1]+fxv.B[1],fxa.A[1]+fxa.B[1],'double strikes',fxo(1)]],'');
+  log.forEach(x=>{const q=sm[x[1]][x[2]];if(q&&!(x[9]>0)){fxa[x[1]][0]+=(1-(1-q.pc)*(1-q.pa))*(1+q.pt);fxa[x[1]][1]+=q.pt}if(!THEOEXP){if(x[8]>1)fxv[x[1]][0]++;if(x[9]>0)fxv[x[1]][1]++}});
+  const fxo=(k,n)=>` (ours ${brA(THEOEXP?fxa.A[k]:fxv.A[k])})`;
+  BRFXH=brFxBox(THEOEXP,[[fxv.A[0]+fxv.B[0],fxa.A[0]+fxa.B[0],'double damage',fxo(0)],[fxv.A[1]+fxv.B[1],fxa.A[1]+fxa.B[1],'double strikes',fxo(1)]],'');
   let rd=-1,h='<div class="br">';
   log.forEach(([rr,side,a,t,dmg,k,left,before,m1,m2,p0])=>{
     if(rr!==rd){rd=rr;h+=rd==0?`<div class="brh">Siege</div>`:`<div class="brh">Round ${rd}</div>`}
