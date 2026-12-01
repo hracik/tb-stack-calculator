@@ -666,3 +666,4 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .stsep{display:block;border-top:1px solid var(--bd);margin:7px 0 6px}      /* 26.5.14 a line before the walls' health and before the engineers' damage */
 #renLul{margin:10px 0 0}      /* 26.5.20 the Leadership choice under the level button */
 #br .rcity{margin:0 0 10px}      /* 26.5.21 the city of the Renegades battle report */
+#br .brwd>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:4px 0}#br .brwd>summary::-webkit-details-marker{display:none}#br .brwd>summary::before{content:'\25B8';font-size:12px;letter-spacing:0}#br .brwd[open]>summary::before{content:'\25BE'}      /* 26.5.22 the fight on the walls folds */
