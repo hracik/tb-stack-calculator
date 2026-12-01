@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.23';
+const APP_VERSION='26.5.24';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -395,49 +395,20 @@ function renFit(P,O,l){      // the Leadership to use, or null: the whole Leader
   if(g<P.capA){if(at(g)){hi=g;const g2=Math.round(g*0.97);if(at(g2))hi=g2;else lo=g2}else{lo=g;const g2=Math.min(P.capA,Math.round(g*1.03));if(g2<P.capA&&at(g2))hi=g2;else lo=Math.max(lo,g2==P.capA?g:g2)}}
   for(let k=0;k<12&&hi-lo>Math.max(1,P.capA*0.0005);k++){const m=Math.round((lo+hi)/2);if(at(m))hi=m;else lo=m}
   return hi<P.capA?hi:null}
-// 26.5.20 Renegades, least revive gold (the user): the Leadership whose average revive gold over the level's scenarios is the lowest, with the enemy's hits never past the buffer zone, even with bad luck.
-// One scenario: the walls stand with the engineers' chance and kill renWallVic before the battle; every round each living enemy troop stack strikes once (the strongest first) at the first living stack of our target order
-// (the head and the buffer zone in their order; past them the block, random: the revive gold of its average stack); then our damage (round 1: the estimate; later rounds: the damage shares of our stacks still alive)
-// takes the enemy's health, and the healthiest enemy stacks keep what is left. Our luck: 24 equal steps of its spread. Bad luck: 1 in 100 in every round and the walls standing wherever they can.
-const renNcdf=z=>{const t=1/(1+0.2316419*Math.abs(z)),d=0.3989423*Math.exp(-z*z/2),q=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q};      // the share of fights below z spreads
-const renNinv=p=>{let lo=-8,hi=8;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(renNcdf(m)<p)lo=m;else hi=m}return(lo+hi)/2};
-const RENZQ=Array.from({length:24},(_,i)=>renNinv((i+0.5)/24));
+// 26.5.24 Renegades, least revive gold (the user): the Leadership whose average revive gold over the level's cities is the lowest in the real fight (renCityRun, No random effect), with the enemy's hits never past the buffer zone
+// and every city beaten in the bad luck fight (1 in 100: our strikes' and the engineers' luck at the 99 % low end). A grid from 0.2 % to 100 % of the Leadership, then 8 steps between the grid points around the best.
 const renEngSt=(P,L)=>{let m=0,v=0,b0=0,bx=0;L.forEach(s=>{const t=TRN[s.name];if(!t||t.cls!='E'||!(s.n>0))return;const x=mults(t,P),b=s.n*t.str*20*(x[1]+(t.vs[4]||0)),p=Math.min(1,ddp(t,P)),q=Math.min(1,dst(t,P)),e1=(1+p)*(1+q),e2=(1+3*p)*(1+3*q);b0+=b;bx+=b*(p>0?2:1)*(q>0?2:1);m+=b*e1;v+=b*b*Math.max(0,e2-e1*e1)});return{m,sd:Math.sqrt(v),b0,bx}};      // the engineers' damage against the walls: average, spread, plain (lowest), every strike doubled (highest) - as renEngR
-const RENFOE={};
-const renFoe=l=>RENFOE[l]||(RENFOE[l]=(RENREP[l]||[]).map(r=>{const tr=r.split(',').map(x=>{const i=x.lastIndexOf(':');return[x.slice(0,i),+x.slice(i+1)]}).filter(([n])=>!renWallName(n)&&(TRN[n]||RENX[n])).map(([n,u])=>{const t=TRN[n]||RENX[n];return{n:u,hp:t.hp,str:t.str,spec:t.cls=='S'&&t.cat!='Scout'?2:1,vs:t.vs||[],vt:t.vt||{}}});      // the walls and any troop without a card left out (as renHP)
-  return{tr,byH:tr.slice().sort((a,b)=>b.n*b.hp-a.n*a.hp),H:renHP(r),W:renWallUnk(r)?null:renWallHP(r)}}));      // the enemy of every scenario: its troop stacks (plain values; their Specialists x2 against players), its health and its walls (null: no card yet)
-function renGoldFight(A,E,stand,z){      // one scenario: the revive gold, the deepest place of our target order hit (A.fx+1: past the buffer zone) and whether the enemy is beaten within 8 rounds
-  const st=A.S.map(s=>({s,p:s.n*s.hp,n:s.n}));let g=0,deep=0;
-  if(stand&&A.vi>=0){const x=st[A.vi];g+=A.rg(x.s,x.n);x.n=0;x.p=0}
-  const hit=(e,u)=>{let x=null,i=0;for(;i<A.fx;i++)if(st[i].n>0){x=st[i];break}
-    if(!x){deep=A.fx+1;g+=A.bg;return}
-    deep=Math.max(deep,i+1);const d=u*e.str*e.spec*(1+(e.vs[x.s.ci]||0)+(x.s.ty&&e.vt[x.s.ty]||0)),n0=x.n;x.p=Math.max(0,x.p-d);x.n=x.p>0?Math.min(n0,Math.ceil(x.p/x.s.hp-1e-9)):0;g+=A.rg(x.s,n0-x.n)};
-  let sv=E.tr.map(e=>[e,e.n]),R=E.H;
-  for(let rd=1;rd<=8;rd++){sv.sort((a,b)=>b[1]*b[0].str-a[1]*a[0].str);sv.forEach(([e,u])=>hit(e,u));
-    let D;if(rd==1){const sc=stand?A.s2:A.sc;D=sc.dmg+z*sc.sd}else{let a=0;st.forEach((x,i)=>a+=A.w[i]*x.n/x.s.n);D=A.sc.dmg*a+z*A.sc.sd*Math.sqrt(a)}
-    R-=Math.max(0,D);if(R<=0)return{g,deep,won:true};
-    let r=R;sv=[];for(const e of E.byH){if(r<=0)break;const h=e.n*e.hp;if(r>=h){sv.push([e,e.n]);r-=h}else{sv.push([e,Math.ceil(r/e.hp)]);r=0}}}
-  return{g,deep,won:false}}
-const renShares=(P,O)=>{const res=solveM(P,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]),od=[...res.st.so,...res.U.ord],d0=score(P,ls,od).dmg,sh={};ls.forEach(s=>{sh[s.name]=Math.max(0,d0-score(P,ls.filter(y=>y!==s),od).dmg)});return sh};      // the damage share of every stack (the whole Leadership; leave it out)
-function renGoldEv(P,O,l,c,sh){      // the army of Leadership c against every scenario of level l: the average revive gold per scenario, the bad luck one, how deep the hits go and whether that stays in the buffer zone
-  const Q={...P,capA:c},res=solveM(Q,O),ls=[...res.A,...res.Mo,...res.U.list].filter(s=>s.n>0&&TRN[s.name]),by={};ls.forEach(s=>by[s.name]=s);
-  const od=[...res.st.so,...res.U.ord].filter(n=>by[n]);ls.forEach(s=>{if(!od.includes(s.name))od.push(s.name)});
-  const ro=renOrder(Q,new Set(ls.map(s=>s.name))),k=od.findIndex(n=>!ro.head.has(n)&&!ro.bufN.has(n)),fx=k<0?od.length:k,tl=templeLv(),tf=tl>=1?TEMPLE[tl-1]:1,rg=(x,u)=>Math.floor(u*REV/100+1e-9)*(x.gold||0)/tf;
-  const S=od.map(n=>THEO.mkStack(n,by[n].n,Q)),vic=renWallVic(ls),blk=S.slice(fx),wt=S.map(x=>sh[x.name]||0),ws=wt.reduce((q,x)=>q+x,0)||1;
-  const A={S,fx,rg,w:wt.map(x=>x/ws),vi:vic?od.indexOf(vic.name):-1,sc:score(Q,ls,od),s2:score(Q,ls.filter(x=>x!==vic),od),bg:blk.length?blk.reduce((q,x)=>q+rg(x,x.n),0)/blk.length:0};
-  const eg=renEngSt(Q,ls),F=renFoe(l);let avg=0,bad=0,deep=0,won=true;
-  F.forEach(E=>{const can=E.W==null||E.W>eg.b0,pw=E.W==null?1:!can?0:E.W>eg.bx?1:renNcdf((E.W-eg.m)/Math.max(eg.sd,1));let a=0,b=0;
-    RENZQ.forEach(z=>{if(pw<1)a+=renGoldFight(A,E,false,z).g;if(pw>0)b+=renGoldFight(A,E,true,z).g});avg+=((1-pw)*a+pw*b)/RENZQ.length;
-    const w=renGoldFight(A,E,can,-RZ99);bad+=w.g;deep=Math.max(deep,w.deep);if(!w.won)won=false});
-  return{c,avg:avg/(F.length||1),bad:bad/(F.length||1),deep,fx,ok:won&&deep<=fx}}
+function renGoldEv(P,O,l,c){const Q={...P,capA:c},res=solveM(Q,O),all=[...res.A,...res.Mo,...res.U.list],order=[...res.st.so,...res.U.ord],D={P:Q,all,order,l},ls=all.filter(x=>x.n>0&&TRN[x.name]),ro=renOrder(Q,new Set(ls.map(x=>x.name))),fx=ls.filter(x=>ro.head.has(x.name)||ro.bufN.has(x.name)).length,n=RENREP[l].length;
+  let avg=0,ok=true,deep=0;for(let k=0;k<n;k++){avg+=renCityRun(D,k,true,null,{quiet:true}).gold;const b=renCityRun(D,k,true,null,{quiet:true,bad:true});deep=Math.max(deep,b.deep);if(!b.won)ok=false}
+  return{c,avg:avg/n,deep,fx,ok:ok&&deep<=fx}}      // the army of Leadership c: the average revive gold per city (the real fight), and whether the bad luck fights all win with the hits inside the head and the buffer zone
 let RENGC=null;
-function renGoldFit(P,O,l){      // the Leadership with the least average revive gold whose bad luck hits stay in the buffer zone: {use (null: the whole Leadership), ev}; a grid from 0.2 % to 100 % of the Leadership
+function renGoldFit(P,O,l){      // {use (null: the whole Leadership), ev}
   if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;
   let key='';try{key=JSON.stringify([P,O,l,templeLv()],(k,v)=>v instanceof Set?[...v]:v)}catch(e){}
   if(key&&RENGC&&RENGC.key===key)return RENGC.r;
-  const sh=renShares(P,O),ev=f=>renGoldEv(P,O,l,Math.max(1,Math.round(P.capA*Math.min(1,f))),sh);let best=null;const take=e=>{if(e.ok&&(!best||e.avg<best.avg-1e-9))best=e};
-  const G=[0.002,0.005,0.01,0.015,0.02,0.03,0.04,0.05,0.06,0.08,0.1,0.12,0.14,0.16,0.18,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1];G.forEach(f=>take(ev(f)));
-  if(best){const i=G.findIndex(f=>Math.abs(P.capA*f-best.c)<2),lo=G[Math.max(0,i-1)],hi=G[Math.min(G.length-1,i+1)];for(let k=1;k<16;k++){const f=lo+(hi-lo)*k/16;if(Math.abs(f-G[i])>1e-6)take(ev(f))}}      // then 16 steps between the grid points around the best
+  const ev=f=>renGoldEv(P,O,l,Math.max(1,Math.round(P.capA*Math.min(1,f))));let best=null;const take=e=>{if(e.ok&&(!best||e.avg<best.avg-1e-9))best=e};
+  const G=[0.002,0.005,0.01,0.02,0.03,0.05,0.075,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1];G.forEach(f=>take(ev(f)));
+  if(best){const i=G.findIndex(f=>Math.abs(P.capA*Math.min(1,f)-best.c)<2),lo=G[Math.max(0,i-1)],hi=G[Math.min(G.length-1,i+1)];for(let k=1;k<8;k++){const f=lo+(hi-lo)*k/8;if(Math.abs(f-G[i])>1e-6)take(ev(f))}}
   const r=best?{use:best.c<P.capA?best.c:null,ev:best}:{use:null,ev:ev(1)};RENGC={key,r};return r}
 const renTarget=()=>0;      // 23.11.12: the Level box is removed - no target (RENLV is kept for later)      // the target of the chosen Level; 0 = no Level chosen (the box is empty)
 const tempNorm=x=>{const n=parseFloat(String(x).replace(/,/g,''));return String(isFinite(n)&&n>0?Math.min(45,Math.floor(n+1e-9)):0)};      // 14.20: the Temple is a select 0-45 now; a value saved or imported by an older version (a typed number: 30.9, 100, empty) becomes what the box used to count: cut to a whole number, 45 at most, empty / 0 / not a number = 0
@@ -2578,9 +2549,10 @@ function hitHtml(P,list,order){
 // Round 1: we start (No random effect) or a coin toss (the dice); later rounds: the side that did not make the last strike starts. The city is beaten when its last stack dies.
 let RENCITY=null,BRCSEL='',RENWOPEN=false;      // RENWOPEN: the fight on the walls shown open
 const renCityDef=l=>{const R=RENREP[l]||[];let b=0;R.forEach((r,i)=>{if(renHP(r)>renHP(R[b]))b=i});return b};      // the healthiest city of the level
-function renCityRun(D,k,ex,rng){const P=D.P,l=D.l,R=RENREP[l];      // 26.5.23 one city's fight: its rows and its counts (the report, the Revive cost of the level)
+function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5.23 one city's fight: its rows and its counts (the report, the Revive cost of the level)
   const num=x=>Math.round(x).toLocaleString(),tl=templeLv(),tf=tl>=1?TEMPLE[tl-1]:1,ix={};D.order.forEach((n,i)=>ix[n]=i);
   const O=D.all.filter(x=>x.n>0&&TRN[x.name]).sort((a,b)=>(ix[a.name]??1e9)-(ix[b.name]??1e9)).map(x=>{const a=THEO.mkStack(x.name,x.n,P);a.p=a.n*a.hp;a.src=x;return a});      // our stacks in the target order
+  if(o.bad){const sc=score(P,D.all.filter(x=>x.n>0),D.order),f=sc.dmg>0?Math.max(0,(sc.dmg-RZ99*sc.sd)/sc.dmg):1;O.forEach(a=>{a.ef=Math.max(1,a.ef*f)})}      // 26.5.24 bad luck (the user): 1 in 100 - every strike's luck (its Double damage and Double strike chances) cut so our damage is the 99 % low end of the estimate, never below the plain damage
   const us=R[k].split(',').map(x=>[renUnit(x),+x.slice(x.lastIndexOf(':')+1)]),wl=us.find(([n])=>renWallName(n)),
     E=us.filter(([n])=>!renWallName(n)&&(TRN[n]||RENX[n])).map(([n,u])=>{const t=TRN[n]||RENX[n];return{name:n,n:u,hp:t.hp,p:u*t.hp,str:t.str,ms:1,sw:1,ef:1,pc:0,pt:0,spec:t.cls=='S'&&t.cat!='Scout'?2:1,vs:t.vs||[],vt:t.vt||{},cat:t.cat,ci:DEFCAT.indexOf(t.cat),ty:t.type}});      // the city's stacks: plain values, their Specialists x2 against players
   const icS=x=>x.replace(/class="[^"]*"/,'class="ic2"'),lose=(a,u)=>Math.floor(u*REV/100+1e-9)*(a.gold||0)/tf,cut=(x,dm)=>{const n0=x.n,h0=x.p;x.p=Math.max(0,x.p-dm);x.n=x.p>0?Math.min(n0,Math.ceil(x.p/x.hp-1e-9)):0;return{n0,real:Math.min(dm,h0),lost:n0-x.n}};
@@ -2588,33 +2560,34 @@ function renCityRun(D,k,ex,rng){const P=D.P,l=D.l,R=RENREP[l];      // 26.5.23 o
   if(wl){      // 26.5.22 the fight on the walls (the user): every engineer stack strikes them (the strongest first; No random effect: its average with the Double damage and Double strike chances, the dice: rolled, a Double strike its own row); walls still standing kill renWallVic. A list the user can fold (RENWOPEN keeps it open or shut)
     const wc=RENWALL[wl[0]],wic=ICD[wl[0]]?brImg(wl[0]):icS(RWALL),Wn={n:wl[1],p:wc?wl[1]*wc.hp:0,hp:wc?wc.hp:1};let wh='';
     const eng=O.filter(a=>a.cls=='E'&&a.n>0).map(a=>{const t=TRN[a.name],x=mults(t,P);return{a,b:a.n*t.str*20*(x[1]+(t.vs[4]||0)),p:Math.min(1,ddp(t,P)),q:Math.min(1,dst(t,P))}}).sort((u,v)=>v.b-u.b);
-    const ehit=(e,d,tg)=>{if(!wc){wh+=brRow({we:true,ourIc:brImg(e.a.name),ourName:esc(e.a.name),ourSub:num(e.a.n),enName:esc(wl[0]),enCnt:num(wl[1]),enIc:wic,tg,l2:'<b>+'+num(d)+'</b> damage'});return}
-      const c=cut(Wn,d);wh+=brRow({we:true,ourIc:brImg(e.a.name),ourName:esc(e.a.name),ourSub:num(e.a.n),enName:esc(wl[0]),enCnt:num(c.n0),enIc:wic,enDead:Wn.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};
-    eng.forEach(e=>{if(wc&&Wn.n<=0)return;if(ex){ehit(e,e.b*(1+e.p)*(1+e.q),'');return}const m1=rng()<e.p?2:1,sd=rng()<e.q;ehit(e,e.b*m1,m1>1?'<i>double damage</i>':'');if(sd&&(!wc||Wn.n>0)){const m2=rng()<e.p?2:1;ehit(e,e.b*m2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}});
+    const ehit=(e,d,tg)=>{if(!wc){if(!o.quiet)wh+=brRow({we:true,ourIc:brImg(e.a.name),ourName:esc(e.a.name),ourSub:num(e.a.n),enName:esc(wl[0]),enCnt:num(wl[1]),enIc:wic,tg,l2:'<b>+'+num(d)+'</b> damage'});return}
+      const c=cut(Wn,d);if(!o.quiet)wh+=brRow({we:true,ourIc:brImg(e.a.name),ourName:esc(e.a.name),ourSub:num(e.a.n),enName:esc(wl[0]),enCnt:num(c.n0),enIc:wic,enDead:Wn.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};
+    const eg0=renEngSt(P,O.map(x=>x.src)),fe=o.bad&&eg0.m>0?Math.max(0,(eg0.m-RZ99*eg0.sd)/eg0.m):1;      // bad luck: the engineers at the 99 % low end too
+    eng.forEach(e=>{if(wc&&Wn.n<=0)return;if(ex){ehit(e,e.b*Math.max(1,(1+e.p)*(1+e.q)*fe),'');return}const m1=rng()<e.p?2:1,sd=rng()<e.q;ehit(e,e.b*m1,m1>1?'<i>double damage</i>':'');if(sd&&(!wc||Wn.n>0)){const m2=rng()<e.p?2:1;ehit(e,e.b*m2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}});
     const down=!!wc&&Wn.n<=0;let vic=null;
-    if(!down){const vv=renWallVic(O.map(x=>x.src)),v=vv&&O.find(x=>x.src===vv);if(v){vic=v;gold+=lose(v,v.n);lostU+=v.n;wh+=brRow({we:false,ourIc:brImg(v.name),ourDead:true,ourName:esc(v.name),ourSub:num(v.n),enName:esc(wl[0]),enCnt:num(wc?Wn.n:wl[1]),enIc:wic,l2:'<b>−'+num(v.p)+'</b> damage · killed before the battle'});v.n=0;v.p=0}}
+    if(!down){const vv=renWallVic(O.map(x=>x.src)),v=vv&&O.find(x=>x.src===vv);if(v){vic=v;gold+=lose(v,v.n);lostU+=v.n;if(!o.quiet)wh+=brRow({we:false,ourIc:brImg(v.name),ourDead:true,ourName:esc(v.name),ourSub:num(v.n),enName:esc(wl[0]),enCnt:num(wc?Wn.n:wl[1]),enIc:wic,l2:'<b>−'+num(v.p)+'</b> damage · killed before the battle'});v.n=0;v.p=0}}
     if(wc&&!down)E.push({name:wl[0],n:Wn.n,hp:wc.hp,p:Wn.p,str:wc.str,ms:1,sw:1,ef:1,pc:0,pt:0,spec:1,vs:wc.vs,vt:{},cat:'Fortification',ci:4,wall:true,ic:wic});      // 26.5.23 walls still standing stay in the battle (the user): our stacks hit them until they fall (x20 for the engineers, the bonus against fortifications), they do not strike again
     h+='<details class="brwd"'+(RENWOPEN?' open':'')+'><summary class="brh">'+(down?'Before the battle · walls down':!wc?'Before the battle · no card of the walls yet':'Before the battle · walls stand')+'</summary>'+wh+'</details>'}
-  const our=a=>{const d=THEO.pickTarget(a,E);if(!d)return;const one=(d2,tg)=>{const dm=THEO.hitDmg(a,d2,null,true),c=cut(d2,dm);td+=c.real;h+=brRow({we:true,ourIc:brImg(a.name),ourName:esc(a.name),ourSub:num(a.n),enName:esc(d2.name),enCnt:num(c.n0),enIc:d2.ic||brImg(d2.name),enDead:d2.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};
+  const our=a=>{const d=THEO.pickTarget(a,E);if(!d)return;const one=(d2,tg)=>{const dm=THEO.hitDmg(a,d2,null,true),c=cut(d2,dm);td+=c.real;if(!o.quiet)h+=brRow({we:true,ourIc:brImg(a.name),ourName:esc(a.name),ourSub:num(a.n),enName:esc(d2.name),enCnt:num(c.n0),enIc:d2.ic||brImg(d2.name),enDead:d2.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};
       ed+=a.pc*(1+a.pt);es+=a.pt;ad+=a.n*a.str*a.spec*a.ef;
       if(ex){one(d,'');return}
       const m1=rng()<a.pc?2:1,sd=rng()<a.pt;nd+=(m1>1?1:0);ns+=sd?1:0;const ef0=a.ef;a.ef=m1;one(d,m1>1?'<i>double damage</i>':'');
       if(sd){const d2=THEO.pickTarget(a,E,d)||(d.n>0?d:null);if(d2){const m2=rng()<a.pc?2:1;nd+=(m2>1?1:0);a.ef=m2;one(d2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}}a.ef=ef0};      // the dice: the double damage and the double strike rolled here (hitDmg with no rng: a.ef = the roll)
-  const foe=e=>{const x=O.find(y=>y.n>0);if(!x)return;const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
-      h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};
+  let deep=0;const foe=e=>{const x=O.find(y=>y.n>0);if(!x)return;deep=Math.max(deep,O.indexOf(x)+1);const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
+      if(!o.quiet)h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};
   let rd=0,last='e';const alive=X=>X.some(x=>x.n>0);
   while(alive(E)&&alive(O)&&rd<12){rd++;h+='<div class="brh">Round '+rd+'</div>';
     const done=new Set(),nx=X=>{let b=null;X.forEach(x=>{if(x.n>0&&!x.wall&&!done.has(x)&&(!b||x.n*x.str>b.n*b.str))b=x});return b};      // the strongest living stack of a side that has not struck in this round
     let turn=rd==1?(ex||rng()<0.5?'o':'e'):(last=='o'?'e':'o');
     for(;;){if(!alive(E)||!alive(O))break;const a=nx(turn=='o'?O:E),b=nx(turn=='o'?E:O);if(!a&&!b)break;if(!a){turn=turn=='o'?'e':'o';continue}
       done.add(a);if(turn=='o')our(a);else foe(a);last=turn;if(b)turn=turn=='o'?'e':'o'}}
-  return{h,gold,lostU,won:!alive(E),dead:!alive(O),rd,td,nd,ns,ed,es}}
+  return{h,gold,lostU,won:!alive(E),dead:!alive(O),rd,td,nd,ns,ed,es,deep}}
 function renCityHtml(D){const l=D.l,R=RENREP[l];if(!RENCITY||RENCITY.l!==l||!(RENCITY.k<R.length))RENCITY={l,k:renCityDef(l)};const k=RENCITY.k,hb=renCityDef(l),ex=THEOEXP,num=x=>Math.round(x).toLocaleString();
   BRCSEL='<label class="bi rcity"><span>City</span><select class="rcsel" data-l="'+l+'">'+R.map((r,i)=>'<option value="'+i+'"'+(i==k?' selected':'')+'>'+(i+1)+' \u00b7 '+fmt(renHP(r))+' \u00b7 '+r.split(',').filter(x=>!renWallName(renUnit(x))).length+' stacks'+(i==hb?' \u00b7 healthiest':'')+'</option>').join('')+'</select></label>';
   const r=renCityRun(D,k,ex,THEO.rngMk(THEOSEED)),fm=x=>{const u=['','K','M','B','T'];let i=0,v=x;while(v>=1e3&&i<4){v/=1e3;i++}return(+v.toPrecision(3)).toString()+u[i]};
   BRFXH=brFxBox(ex,[[r.nd,r.ed,'double damage'],[r.ns,r.es,'double strikes']],ex?'':'<div>total <b>'+fm(r.td)+'</b></div>');
   return'<div class="br"><div class="brh">'+(r.won?'The city is beaten in round '+r.rd:r.dead?'Our army is gone':'Not beaten after '+r.rd+' rounds')+' \u00b7 revive gold '+num(r.gold)+' \u00b7 '+num(r.lostU)+' units lost</div>'+r.h+'</div>'}
-const renCityGold=D=>(RENREP[D.l]||[]).map((_,k)=>renCityRun(D,k,true,null).gold);      // 26.5.23 the revive gold of every city of the level (the real fight, No random effect)
+const renCityGold=D=>(RENREP[D.l]||[]).map((_,k)=>renCityRun(D,k,true,null,{quiet:true}).gold);      // 26.5.23 the revive gold of every city of the level (the real fight, No random effect)
 // Under the mode buttons ONE of three lists is open at a time: the target order, the hitting order or the battle report (OVK; none at the start). The report and the hitting order are drawn only while they are open.
 let OVK=null;
 const fxOn=P=>!!P&&Object.keys(P).some(k=>/^(dd|ds|dh)[A-Za-z]+$/.test(k)&&P[k]>0);      // the Random effects tile is shown when ANY Double damage / Double strike chance is above 0: the class and army bonuses and the Double strike of the four monster groups
