@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.30';
+const APP_VERSION='26.5.31';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1556,7 +1556,7 @@ function renOrder(P,names){
   const head=groups.slice(0,RENHEAD).flatMap(g=>rank(g));
   // 14.24: the buffer zone comes right behind the first 12: the next group in the order (S8 after G9, S9, G8; up to 4 stacks) and the engineers of a tier ABOVE the tier of that group (S8: E9; a G7 or S7 group: E8, E9).
   // Without any Guardsmen / Specialists behind the first 12 the engineers alone are the buffer. Everything else follows in the order it had (the block, random order inside), the monsters last.
-  const nx=groups[RENHEAD],tb=nx?nx[0].tier:0,bufU=groups.slice(RENHEAD).filter(g=>g[0].tier==tb).flatMap(g=>g.slice(0,4)),bufE=tb?eng.filter(e=>e.tier>tb):eng.slice();      // 26.5.20 the buffer zone holds the whole next tier (the user): its Guardsmen AND its Specialists (G7 and S7 behind G9, G8, S8), up to 4 stacks each
+  const nx=groups[RENHEAD],tb=nx?nx[0].tier:0,bufU=nx?nx.slice(0,4):[],bufE=tb?eng.filter(e=>e.tier>tb):eng.slice();      // 26.5.31 the buffer zone is the next group only again (the user: 4 stacks, not 8 - G7 behind G9, G8, S8; S7 goes to the block), with the engineers of the tiers above it (26.5.20 - 26.5.30: the whole next tier, G7 AND S7)
   const seq=[];for(let t=9;t>=1;t--){seq.push(...eng.filter(e=>e.tier==t));['G','S'].forEach(c=>seq.push(...units(t,c)))}
   const rest=seq.filter(t=>!head.includes(t)&&!bufU.includes(t)&&!bufE.includes(t));
   const res=[...head,...bufE,...bufU,...rest,...ts.filter(t=>t.pool=='M').sort((a,b)=>b.tier-a.tier||cat(a,b))].map(t=>t.name);
