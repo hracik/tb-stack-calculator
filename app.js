@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.24';
+const APP_VERSION='26.5.25';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -398,18 +398,27 @@ function renFit(P,O,l){      // the Leadership to use, or null: the whole Leader
 // 26.5.24 Renegades, least revive gold (the user): the Leadership whose average revive gold over the level's cities is the lowest in the real fight (renCityRun, No random effect), with the enemy's hits never past the buffer zone
 // and every city beaten in the bad luck fight (1 in 100: our strikes' and the engineers' luck at the 99 % low end). A grid from 0.2 % to 100 % of the Leadership, then 8 steps between the grid points around the best.
 const renEngSt=(P,L)=>{let m=0,v=0,b0=0,bx=0;L.forEach(s=>{const t=TRN[s.name];if(!t||t.cls!='E'||!(s.n>0))return;const x=mults(t,P),b=s.n*t.str*20*(x[1]+(t.vs[4]||0)),p=Math.min(1,ddp(t,P)),q=Math.min(1,dst(t,P)),e1=(1+p)*(1+q),e2=(1+3*p)*(1+3*q);b0+=b;bx+=b*(p>0?2:1)*(q>0?2:1);m+=b*e1;v+=b*b*Math.max(0,e2-e1*e1)});return{m,sd:Math.sqrt(v),b0,bx}};      // the engineers' damage against the walls: average, spread, plain (lowest), every strike doubled (highest) - as renEngR
-function renGoldEv(P,O,l,c){const Q={...P,capA:c},res=solveM(Q,O),all=[...res.A,...res.Mo,...res.U.list],order=[...res.st.so,...res.U.ord],D={P:Q,all,order,l},ls=all.filter(x=>x.n>0&&TRN[x.name]),ro=renOrder(Q,new Set(ls.map(x=>x.name))),fx=ls.filter(x=>ro.head.has(x.name)||ro.bufN.has(x.name)).length,n=RENREP[l].length;
-  let avg=0,ok=true,deep=0;for(let k=0;k<n;k++){avg+=renCityRun(D,k,true,null,{quiet:true}).gold;const b=renCityRun(D,k,true,null,{quiet:true,bad:true});deep=Math.max(deep,b.deep);if(!b.won)ok=false}
-  return{c,avg:avg/n,deep,fx,ok:ok&&deep<=fx}}      // the army of Leadership c: the average revive gold per city (the real fight), and whether the bad luck fights all win with the hits inside the head and the buffer zone
-let RENGC=null;
-function renGoldFit(P,O,l){      // {use (null: the whole Leadership), ev}
+const renBadF=D=>{const sc=score(D.P,D.all.filter(x=>x.n>0),D.order);return sc.dmg>0?Math.max(0,(sc.dmg-RZ99*sc.sd)/sc.dmg):1};      // bad luck: our damage at the 99 % low end of the estimate
+const renBadFe=D=>{const e=renEngSt(D.P,D.all.filter(x=>x.n>0));return e.m>0?Math.max(0,(e.m-RZ99*e.sd)/e.m):1};      // the engineers' too
+const renCityOrd=l=>(RENREP[l]||[]).map((r,k)=>[renHP(r),k]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]);      // the cities, the healthiest first (the likeliest to fail the bad luck check, the dearest)
+function renGoldEv(P,O,l,c,lim,badOnly){      // 26.5.25 the army of Leadership c: the bad luck fights first (each stops when a hit goes past the buffer zone; the first city lost ends the count: not ok), then the average revive gold (stopped once it is past lim: no better)
+  const Q={...P,capA:c},res=solveM(Q,O),all=[...res.A,...res.Mo,...res.U.list],order=[...res.st.so,...res.U.ord],D={P:Q,all,order,l},ls=all.filter(x=>x.n>0&&TRN[x.name]),ro=renOrder(Q,new Set(ls.map(x=>x.name))),fx=ls.filter(x=>ro.head.has(x.name)||ro.bufN.has(x.name)).length,K=renCityOrd(l),n=K.length;
+  const ob={quiet:true,bad:true,f:renBadF(D),fe:renBadFe(D),fx};for(const k of K){const b=renCityRun(D,k,true,null,ob);if(!b.won)return{c,ok:false}}
+  if(badOnly)return{c,ok:true,avg:null};
+  let sum=0;for(const k of K){sum+=renCityRun(D,k,true,null,{quiet:true}).gold;if(lim!=null&&sum>lim*n)return{c,ok:true,avg:Infinity}}
+  return{c,ok:true,avg:sum/n,fx}}
+const RENGC=new Map();      // the last 24 searches, kept while the page is open
+function renGoldFit(P,O,l){      // 26.5.25 {use (null: the whole Leadership), ev}: the smallest Leadership that passes the bad luck check (halving the ratio between a failing and a passing one, 9 steps), then up from it to the whole Leadership in steps of 25 %, then 6 steps closer around the best
   if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;
   let key='';try{key=JSON.stringify([P,O,l,templeLv()],(k,v)=>v instanceof Set?[...v]:v)}catch(e){}
-  if(key&&RENGC&&RENGC.key===key)return RENGC.r;
-  const ev=f=>renGoldEv(P,O,l,Math.max(1,Math.round(P.capA*Math.min(1,f))));let best=null;const take=e=>{if(e.ok&&(!best||e.avg<best.avg-1e-9))best=e};
-  const G=[0.002,0.005,0.01,0.02,0.03,0.05,0.075,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1];G.forEach(f=>take(ev(f)));
-  if(best){const i=G.findIndex(f=>Math.abs(P.capA*Math.min(1,f)-best.c)<2),lo=G[Math.max(0,i-1)],hi=G[Math.min(G.length-1,i+1)];for(let k=1;k<8;k++){const f=lo+(hi-lo)*k/8;if(Math.abs(f-G[i])>1e-6)take(ev(f))}}
-  const r=best?{use:best.c<P.capA?best.c:null,ev:best}:{use:null,ev:ev(1)};RENGC={key,r};return r}
+  if(key&&RENGC.has(key))return RENGC.get(key);
+  const C=f=>Math.max(1,Math.round(P.capA*Math.min(1,f))),ok=f=>renGoldEv(P,O,l,C(f),null,true).ok,done=r=>{if(key){RENGC.set(key,r);if(RENGC.size>24)RENGC.delete(RENGC.keys().next().value)}return r};
+  if(!ok(1))return done({use:null,ev:{c:P.capA,ok:false}});
+  let lo=0.002,hi=1;if(ok(lo))hi=lo;else for(let i=0;i<9;i++){const m=Math.sqrt(lo*hi);if(ok(m))hi=m;else lo=m}
+  let best=null;const take=f=>{if(f<hi*0.999||f>1)return;const e=renGoldEv(P,O,l,C(f),best?best.avg:null);if(e.ok&&e.avg!=null&&(!best||e.avg<best.avg-1e-9))best=e};
+  for(let f=hi;f<1;f*=1.25)take(f);take(1);      // up from the smallest that passes, in steps of 25 % (the dearer ones stop counting early)
+  for(const st of [[0.89,0.94,1.06,1.12],[0.97,1.03]]){const f0=best?best.c/P.capA:1;st.forEach(m=>take(f0*m))}      // then closer around the best
+  return done(best?{use:best.c<P.capA?best.c:null,ev:best}:{use:null,ev:{c:P.capA,ok:false}})}
 const renTarget=()=>0;      // 23.11.12: the Level box is removed - no target (RENLV is kept for later)      // the target of the chosen Level; 0 = no Level chosen (the box is empty)
 const tempNorm=x=>{const n=parseFloat(String(x).replace(/,/g,''));return String(isFinite(n)&&n>0?Math.min(45,Math.floor(n+1e-9)):0)};      // 14.20: the Temple is a select 0-45 now; a value saved or imported by an older version (a typed number: 30.9, 100, empty) becomes what the box used to count: cut to a whole number, 45 at most, empty / 0 / not a number = 0
 const templeLv=()=>Math.min(45,Math.floor(v('temple')+1e-9));      // the level in the Temple box: 45 at most, 0 (or empty) = no Temple, no reduction
@@ -2550,9 +2559,10 @@ function hitHtml(P,list,order){
 let RENCITY=null,BRCSEL='',RENWOPEN=false;      // RENWOPEN: the fight on the walls shown open
 const renCityDef=l=>{const R=RENREP[l]||[];let b=0;R.forEach((r,i)=>{if(renHP(r)>renHP(R[b]))b=i});return b};      // the healthiest city of the level
 function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5.23 one city's fight: its rows and its counts (the report, the Revive cost of the level)
-  const num=x=>Math.round(x).toLocaleString(),tl=templeLv(),tf=tl>=1?TEMPLE[tl-1]:1,ix={};D.order.forEach((n,i)=>ix[n]=i);
-  const O=D.all.filter(x=>x.n>0&&TRN[x.name]).sort((a,b)=>(ix[a.name]??1e9)-(ix[b.name]??1e9)).map(x=>{const a=THEO.mkStack(x.name,x.n,P);a.p=a.n*a.hp;a.src=x;return a});      // our stacks in the target order
-  if(o.bad){const sc=score(P,D.all.filter(x=>x.n>0),D.order),f=sc.dmg>0?Math.max(0,(sc.dmg-RZ99*sc.sd)/sc.dmg):1;O.forEach(a=>{a.ef=Math.max(1,a.ef*f)})}      // 26.5.24 bad luck (the user): 1 in 100 - every strike's luck (its Double damage and Double strike chances) cut so our damage is the 99 % low end of the estimate, never below the plain damage
+  const num=x=>Math.round(x).toLocaleString(),tl=templeLv(),tf=tl>=1?TEMPLE[tl-1]:1;
+  if(!D._O0){const ix={};D.order.forEach((n,i)=>ix[n]=i);D._O0=D.all.filter(x=>x.n>0&&TRN[x.name]).sort((a,b)=>(ix[a.name]??1e9)-(ix[b.name]??1e9)).map(x=>{const a=THEO.mkStack(x.name,x.n,P);a.src=x;return a})}      // 26.5.25 our stacks in the target order, made once for the army
+  const O=D._O0.map(a=>({...a,p:a.n*a.hp}));
+  if(o.bad){const f=o.f!=null?o.f:renBadF(D);O.forEach(a=>{a.ef=Math.max(1,a.ef*f)})}      // 26.5.24 bad luck (the user): 1 in 100 - every strike's luck (its Double damage and Double strike chances) cut so our damage is the 99 % low end of the estimate, never below the plain damage
   const us=R[k].split(',').map(x=>[renUnit(x),+x.slice(x.lastIndexOf(':')+1)]),wl=us.find(([n])=>renWallName(n)),
     E=us.filter(([n])=>!renWallName(n)&&(TRN[n]||RENX[n])).map(([n,u])=>{const t=TRN[n]||RENX[n];return{name:n,n:u,hp:t.hp,p:u*t.hp,str:t.str,ms:1,sw:1,ef:1,pc:0,pt:0,spec:t.cls=='S'&&t.cat!='Scout'?2:1,vs:t.vs||[],vt:t.vt||{},cat:t.cat,ci:DEFCAT.indexOf(t.cat),ty:t.type}});      // the city's stacks: plain values, their Specialists x2 against players
   const icS=x=>x.replace(/class="[^"]*"/,'class="ic2"'),lose=(a,u)=>Math.floor(u*REV/100+1e-9)*(a.gold||0)/tf,cut=(x,dm)=>{const n0=x.n,h0=x.p;x.p=Math.max(0,x.p-dm);x.n=x.p>0?Math.min(n0,Math.ceil(x.p/x.hp-1e-9)):0;return{n0,real:Math.min(dm,h0),lost:n0-x.n}};
@@ -2562,7 +2572,7 @@ function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5
     const eng=O.filter(a=>a.cls=='E'&&a.n>0).map(a=>{const t=TRN[a.name],x=mults(t,P);return{a,b:a.n*t.str*20*(x[1]+(t.vs[4]||0)),p:Math.min(1,ddp(t,P)),q:Math.min(1,dst(t,P))}}).sort((u,v)=>v.b-u.b);
     const ehit=(e,d,tg)=>{if(!wc){if(!o.quiet)wh+=brRow({we:true,ourIc:brImg(e.a.name),ourName:esc(e.a.name),ourSub:num(e.a.n),enName:esc(wl[0]),enCnt:num(wl[1]),enIc:wic,tg,l2:'<b>+'+num(d)+'</b> damage'});return}
       const c=cut(Wn,d);if(!o.quiet)wh+=brRow({we:true,ourIc:brImg(e.a.name),ourName:esc(e.a.name),ourSub:num(e.a.n),enName:esc(wl[0]),enCnt:num(c.n0),enIc:wic,enDead:Wn.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};
-    const eg0=renEngSt(P,O.map(x=>x.src)),fe=o.bad&&eg0.m>0?Math.max(0,(eg0.m-RZ99*eg0.sd)/eg0.m):1;      // bad luck: the engineers at the 99 % low end too
+    const fe=!o.bad?1:o.fe!=null?o.fe:renBadFe(D);      // bad luck: the engineers at the 99 % low end too
     eng.forEach(e=>{if(wc&&Wn.n<=0)return;if(ex){ehit(e,e.b*Math.max(1,(1+e.p)*(1+e.q)*fe),'');return}const m1=rng()<e.p?2:1,sd=rng()<e.q;ehit(e,e.b*m1,m1>1?'<i>double damage</i>':'');if(sd&&(!wc||Wn.n>0)){const m2=rng()<e.p?2:1;ehit(e,e.b*m2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}});
     const down=!!wc&&Wn.n<=0;let vic=null;
     if(!down){const vv=renWallVic(O.map(x=>x.src)),v=vv&&O.find(x=>x.src===vv);if(v){vic=v;gold+=lose(v,v.n);lostU+=v.n;if(!o.quiet)wh+=brRow({we:false,ourIc:brImg(v.name),ourDead:true,ourName:esc(v.name),ourSub:num(v.n),enName:esc(wl[0]),enCnt:num(wc?Wn.n:wl[1]),enIc:wic,l2:'<b>−'+num(v.p)+'</b> damage · killed before the battle'});v.n=0;v.p=0}}
@@ -2573,15 +2583,15 @@ function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5
       if(ex){one(d,'');return}
       const m1=rng()<a.pc?2:1,sd=rng()<a.pt;nd+=(m1>1?1:0);ns+=sd?1:0;const ef0=a.ef;a.ef=m1;one(d,m1>1?'<i>double damage</i>':'');
       if(sd){const d2=THEO.pickTarget(a,E,d)||(d.n>0?d:null);if(d2){const m2=rng()<a.pc?2:1;nd+=(m2>1?1:0);a.ef=m2;one(d2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}}a.ef=ef0};      // the dice: the double damage and the double strike rolled here (hitDmg with no rng: a.ef = the roll)
-  let deep=0;const foe=e=>{const x=O.find(y=>y.n>0);if(!x)return;deep=Math.max(deep,O.indexOf(x)+1);const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
+  let deep=0,over=false,io=0;const foe=e=>{while(io<O.length&&O[io].n<=0)io++;const x=O[io];if(!x)return;deep=Math.max(deep,io+1);if(o.fx!=null&&deep>o.fx){over=true;return}const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
       if(!o.quiet)h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};
   let rd=0,last='e';const alive=X=>X.some(x=>x.n>0);
-  while(alive(E)&&alive(O)&&rd<12){rd++;h+='<div class="brh">Round '+rd+'</div>';
+  while(!over&&alive(E)&&alive(O)&&rd<12){rd++;h+='<div class="brh">Round '+rd+'</div>';
     const done=new Set(),nx=X=>{let b=null;X.forEach(x=>{if(x.n>0&&!x.wall&&!done.has(x)&&(!b||x.n*x.str>b.n*b.str))b=x});return b};      // the strongest living stack of a side that has not struck in this round
     let turn=rd==1?(ex||rng()<0.5?'o':'e'):(last=='o'?'e':'o');
-    for(;;){if(!alive(E)||!alive(O))break;const a=nx(turn=='o'?O:E),b=nx(turn=='o'?E:O);if(!a&&!b)break;if(!a){turn=turn=='o'?'e':'o';continue}
+    for(;;){if(over||!alive(E)||!alive(O))break;const a=nx(turn=='o'?O:E),b=nx(turn=='o'?E:O);if(!a&&!b)break;if(!a){turn=turn=='o'?'e':'o';continue}
       done.add(a);if(turn=='o')our(a);else foe(a);last=turn;if(b)turn=turn=='o'?'e':'o'}}
-  return{h,gold,lostU,won:!alive(E),dead:!alive(O),rd,td,nd,ns,ed,es,deep}}
+  return{h,gold,lostU,won:!over&&!alive(E),dead:!alive(O),rd,td,nd,ns,ed,es,deep,over}}
 function renCityHtml(D){const l=D.l,R=RENREP[l];if(!RENCITY||RENCITY.l!==l||!(RENCITY.k<R.length))RENCITY={l,k:renCityDef(l)};const k=RENCITY.k,hb=renCityDef(l),ex=THEOEXP,num=x=>Math.round(x).toLocaleString();
   BRCSEL='<label class="bi rcity"><span>City</span><select class="rcsel" data-l="'+l+'">'+R.map((r,i)=>'<option value="'+i+'"'+(i==k?' selected':'')+'>'+(i+1)+' \u00b7 '+fmt(renHP(r))+' \u00b7 '+r.split(',').filter(x=>!renWallName(renUnit(x))).length+' stacks'+(i==hb?' \u00b7 healthiest':'')+'</option>').join('')+'</select></label>';
   const r=renCityRun(D,k,ex,THEO.rngMk(THEOSEED)),fm=x=>{const u=['','K','M','B','T'];let i=0,v=x;while(v>=1e3&&i<4){v/=1e3;i++}return(+v.toPrecision(3)).toString()+u[i]};
