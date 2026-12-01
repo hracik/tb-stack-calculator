@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.29';
+const APP_VERSION='26.5.30';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2534,7 +2534,7 @@ function hitHtml(P,list,order){
   return h;
 }
 // 26.5.21 the Renegades battle report against one city of the chosen level (the user): the healthiest by default, any of them from the list on top. Before the battle the engineers strike the walls (their average, or rolled with the dice);
-// walls that stand kill renWallVic. 26.5.22 then a real fight (the user): the sides take turns, the strongest living stack that has not struck in the round strikes; our strike goes to the enemy stack where it does the most real damage (pickTarget: our bonus
+// walls that stand kill renWallVic, then our other stacks take them down (26.5.30, the user: the walls always fall before the battle). 26.5.22 then a real fight (the user): the sides take turns, the strongest living stack that has not struck in the round strikes; our strike goes to the enemy stack where it does the most real damage (pickTarget: our bonus
 // against its type, no more than it has left; the damage past its health is lost), a Double strike to another stack by the same rule; the enemy strikes the first living stack of our target order; a stack killed before its turn does not strike.
 // Round 1: we start (No random effect) or a coin toss (the dice); later rounds: the side that did not make the last strike starts. The city is beaten when its last stack dies.
 let RENCITY=null,BRCSEL='',RENWOPEN=false;      // RENWOPEN: the fight on the walls shown open
@@ -2548,6 +2548,11 @@ function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5
     E=us.filter(([n])=>!renWallName(n)&&(TRN[n]||RENX[n])).map(([n,u])=>{const t=TRN[n]||RENX[n];return{name:n,n:u,hp:t.hp,p:u*t.hp,str:t.str,ms:1,sw:1,ef:1,pc:0,pt:0,spec:t.cls=='S'&&t.cat!='Scout'?2:1,vs:t.vs||[],vt:t.vt||{},cat:t.cat,ci:DEFCAT.indexOf(t.cat),ty:t.type}});      // the city's stacks: plain values, their Specialists x2 against players
   const icS=x=>x.replace(/class="[^"]*"/,'class="ic2"'),lose=(a,u)=>Math.floor(u*REV/100+1e-9)*(a.gold||0)/tf,cut=(x,dm)=>{const n0=x.n,h0=x.p;x.p=Math.max(0,x.p-dm);x.n=x.p>0?Math.min(n0,Math.ceil(x.p/x.hp-1e-9)):0;return{n0,real:Math.min(dm,h0),lost:n0-x.n}};
   let gold=0,lostU=0,td=0,ad=0,nd=0,ns=0,ed=0,es=0,h='';
+  const our=(a,T=E)=>{const d=THEO.pickTarget(a,T);if(!d)return;const one=(d2,tg)=>{const dm=THEO.hitDmg(a,d2,null,true),c=cut(d2,dm);td+=c.real;if(!o.quiet)h+=brRow({we:true,ourIc:brImg(a.name),ourName:esc(a.name),ourSub:num(a.n),enName:esc(d2.name),enCnt:num(c.n0),enIc:d2.ic||brImg(d2.name),enDead:d2.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};      // 26.5.30 T: the targets (the city, or the walls before the battle)
+      ed+=a.pc*(1+a.pt);es+=a.pt;ad+=a.n*a.str*a.spec*a.ef;
+      if(ex){one(d,'');return}
+      const m1=rng()<a.pc?2:1,sd=rng()<a.pt;nd+=(m1>1?1:0);ns+=sd?1:0;const ef0=a.ef;a.ef=m1;one(d,m1>1?'<i>double damage</i>':'');
+      if(sd){const d2=THEO.pickTarget(a,T,d)||(d.n>0?d:null);if(d2){const m2=rng()<a.pc?2:1;nd+=(m2>1?1:0);a.ef=m2;one(d2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}}a.ef=ef0};      // the dice: the double damage and the double strike rolled here (hitDmg with no rng: a.ef = the roll)
   if(wl){      // 26.5.22 the fight on the walls (the user): every engineer stack strikes them (the strongest first; No random effect: its average with the Double damage and Double strike chances, the dice: rolled, a Double strike its own row); walls still standing kill renWallVic. A list the user can fold (RENWOPEN keeps it open or shut)
     const wc=RENWALL[wl[0]],wic=ICD[wl[0]]?brImg(wl[0]):icS(RWALL),Wn={n:wl[1],p:wc?wl[1]*wc.hp:0,hp:wc?wc.hp:1};let wh='';
     const eng=O.filter(a=>a.cls=='E'&&a.n>0).map(a=>{const t=TRN[a.name],x=mults(t,P);return{a,b:a.n*t.str*20*(x[1]+(t.vs[4]||0)),p:Math.min(1,ddp(t,P)),q:Math.min(1,dst(t,P))}}).sort((u,v)=>v.b-u.b);
@@ -2556,13 +2561,10 @@ function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5
     eng.forEach(e=>{if(wc&&Wn.n<=0)return;if(ex){ehit(e,e.b*(1+e.p)*(1+e.q),'');return}const m1=rng()<e.p?2:1,sd=rng()<e.q;ehit(e,e.b*m1,m1>1?'<i>double damage</i>':'');if(sd&&(!wc||Wn.n>0)){const m2=rng()<e.p?2:1;ehit(e,e.b*m2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}});
     const down=!!wc&&Wn.n<=0;let vic=null;
     if(!down){const vv=renWallVic(O.map(x=>x.src)),v=vv&&O.find(x=>x.src===vv);if(v){vic=v;gold+=lose(v,v.n);lostU+=v.n;if(!o.quiet)wh+=brRow({we:false,ourIc:brImg(v.name),ourDead:true,ourName:esc(v.name),ourSub:num(v.n),enName:esc(wl[0]),enCnt:num(wc?Wn.n:wl[1]),enIc:wic,l2:'<b>−'+num(v.p)+'</b> damage · killed before the battle'});v.n=0;v.p=0}}
-    if(wc&&!down)E.push({name:wl[0],n:Wn.n,hp:wc.hp,p:Wn.p,str:wc.str,ms:1,sw:1,ef:1,pc:0,pt:0,spec:1,vs:wc.vs,vt:{},cat:'Fortification',ci:4,wall:true,ic:wic});      // 26.5.23 walls still standing stay in the battle (the user): our stacks hit them until they fall (x20 for the engineers, the bonus against fortifications), they do not strike again
-    h+='<details class="brwd"'+(RENWOPEN?' open':'')+'><summary class="brh">'+(down?'Before the battle · walls down':!wc?'Before the battle · no card of the walls yet':'Before the battle · walls stand')+'</summary>'+wh+'</details>'}
-  const our=a=>{const d=THEO.pickTarget(a,E);if(!d)return;const one=(d2,tg)=>{const dm=THEO.hitDmg(a,d2,null,true),c=cut(d2,dm);td+=c.real;if(!o.quiet)h+=brRow({we:true,ourIc:brImg(a.name),ourName:esc(a.name),ourSub:num(a.n),enName:esc(d2.name),enCnt:num(c.n0),enIc:d2.ic||brImg(d2.name),enDead:d2.n==0,tg,l2:'<b>+'+num(c.real)+'</b> damage · '+num(c.lost)+' killed'})};
-      ed+=a.pc*(1+a.pt);es+=a.pt;ad+=a.n*a.str*a.spec*a.ef;
-      if(ex){one(d,'');return}
-      const m1=rng()<a.pc?2:1,sd=rng()<a.pt;nd+=(m1>1?1:0);ns+=sd?1:0;const ef0=a.ef;a.ef=m1;one(d,m1>1?'<i>double damage</i>':'');
-      if(sd){const d2=THEO.pickTarget(a,E,d)||(d.n>0?d:null);if(d2){const m2=rng()<a.pc?2:1;nd+=(m2>1?1:0);a.ef=m2;one(d2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}}a.ef=ef0};      // the dice: the double damage and the double strike rolled here (hitDmg with no rng: a.ef = the roll)
+    let fell=down;if(wc&&!down){const W={name:wl[0],n:Wn.n,hp:wc.hp,p:Wn.p,str:wc.str,ms:1,sw:1,ef:1,pc:0,pt:0,spec:1,vs:wc.vs,vt:{},cat:'Fortification',ci:4,wall:true,ic:wic},h0=h;h='';
+      for(let r=0;r<50&&W.n>0&&O.some(x=>x.n>0);r++){if(r)eng.forEach(e=>{if(W.n>0&&e.a.n>0)our(e.a,[W])});O.filter(x=>x.n>0&&x.cls!='E').sort((x,y)=>y.n*y.str-x.n*x.str).forEach(a=>{if(W.n>0)our(a,[W])})}
+      wh+=h;h=h0;fell=W.n<=0}      // 26.5.30 the walls always fall before the battle (the user): after they kill renWallVic our other stacks strike them, the strongest first (x20 for the engineers, the bonus against fortifications, no Specialists x2), until they fall (more passes: the engineers first); they do not strike again. Then the battle starts with every living stack
+    h+='<details class="brwd"'+(RENWOPEN?' open':'')+'><summary class="brh">'+(down?'Before the battle · walls down':!wc?'Before the battle · no card of the walls yet':fell?'Before the battle · walls kill a stack, then fall':'Before the battle · walls stand')+'</summary>'+wh+'</details>'}
   let io=0;const foe=e=>{while(io<O.length&&O[io].n<=0)io++;const x=O[io];if(!x)return;const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
       if(!o.quiet)h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};
   let rd=0,last='e';const alive=X=>X.some(x=>x.n>0);
