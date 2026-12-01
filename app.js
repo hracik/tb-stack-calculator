@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.26';
+const APP_VERSION='26.5.27';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -386,14 +386,14 @@ const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.s
 const renWallVic=ls=>{const a=ls.filter(s=>s.n>0),m=a.filter(s=>{const t=TRN[s.name]||RENX[s.name];return t&&t.cat=='Mounted'}),hb=x=>x.reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null);return hb(m)||hb(a)};      // 26.5.12 the stack the walls kill before the battle when they stand: the healthiest mounted stack (the user; the walls' biggest bonus is against mounted), else the healthiest stack
 const renOk=(l,a)=>{const lo=a.sc.dmg-RZ99*a.sc.sd,lo2=a.s2.dmg-RZ99*a.s2.sd;return (RENREP[l]||[]).every(r=>renHP(r)<=(!renWallUnk(r)&&renWallHP(r)<=a.eng0?lo:lo2))};      // 26.5.7 every scenario on its own: a scenario whose wall may stand (the engineers' 95 % low end falls short of it) is beaten by the army without our biggest stack (the wall kills it), the others by the whole army - 99 % bad luck      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
 const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).length;      // in how many scenarios the walls fall with the damage d
-function renFit(P,O,l){      // the Leadership to use, or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
+function renFit(P,O,l,tol=0.0005){      // the Leadership to use (tol: how close the search gets, a share of the Leadership; 26.5.27 the Tier check uses 0.3 %), or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
   if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;      // 26.5.13 only the troops decide (the user): every scenario beaten with 99 % bad luck; a scenario whose walls may stand (the engineers' 95 % low end falls short of them) without the stack the walls kill; the walls no longer pull the Leadership up
   const full=renArmy(P,solveM(P,O));if(!renOk(l,full))return null;
   const at=c=>{const Q={...P,capA:c};return renOk(l,renArmy(Q,solveM(Q,O)))};
   const need=Math.max(...RENREP[l].map(renHP)),low=full.sc.dmg-RZ99*full.sc.sd;
   let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,need/Math.max(low,1)));      // the damage grows about as the Leadership: a first guess, then a bracket of 3 % around it
   if(g<P.capA){if(at(g)){hi=g;const g2=Math.round(g*0.97);if(at(g2))hi=g2;else lo=g2}else{lo=g;const g2=Math.min(P.capA,Math.round(g*1.03));if(g2<P.capA&&at(g2))hi=g2;else lo=Math.max(lo,g2==P.capA?g:g2)}}
-  for(let k=0;k<12&&hi-lo>Math.max(1,P.capA*0.0005);k++){const m=Math.round((lo+hi)/2);if(at(m))hi=m;else lo=m}
+  for(let k=0;k<12&&hi-lo>Math.max(1,P.capA*tol);k++){const m=Math.round((lo+hi)/2);if(at(m))hi=m;else lo=m}
   return hi<P.capA?hi:null}
 // 26.5.26 the Leadership choice (Just enough / Full Leadership / Least revive gold, 26.5.20 - 26.5.25) is gone (the user): a chosen level uses just enough again
 const renTarget=()=>0;      // 23.11.12: the Level box is removed - no target (RENLV is kept for later)      // the target of the chosen Level; 0 = no Level chosen (the box is empty)
@@ -3246,7 +3246,7 @@ function calcRun0(){
   {const q=++KSDSEQ;if(ksLater&&mkST)setTimeout(()=>{if(q!==KSDSEQ)return;const el=document.querySelector('#rsm [data-ksd]');if(el){const h=mkST(true);if(h)el.outerHTML=h}},30)}      // 23.9.38 the killshot number later (a newer calculation cancels it)
   {const r=$('rsm');if(r)r.hidden=!!P.mon}      // 22.8: the Summary tiles (damage, strikes, epic score) mean nothing against a monster: the win chance and the losses are under Calculation
   cmpSet({P,Aall,Mall,mItems,ordp:[...st.so,...U.ord],O:O.slice(),sc,rcost,scost,EP});      // the Compare card under the Result
-  {const tcb=document.querySelector('.tc');if(tcb){tcb.disabled=pvOff||!!P.ren||!(P.capA>0||P.capM>0);if(P.ren&&$('tca')&&$('tca').dataset.open=='1')closeBubble()}}      // 23.11.12: no Tier check in Renegades      // the Tier check button: nothing to check without a capacity
+  {const tcb=document.querySelector('.tc');if(tcb){const rl=P.ren&&$('renLv')?$('renLv').value:'',rOk=!P.ren||!!(rl&&RENREP[rl]&&RENREP[rl].length);tcb.disabled=pvOff||!rOk||!(P.capA>0||P.capM>0);if(!rOk&&$('tca')&&$('tca').dataset.open=='1')closeBubble()}}      // 26.5.27 Renegades: the Tier check with a level that has battle reports (the least revive gold)      // 23.11.12: no Tier check in Renegades      // the Tier check button: nothing to check without a capacity
   {const a=$('tca');if(a&&a.dataset.open=='1')closeBubble()}      // any change makes an open check out of date
   theoSync(P,fx0);      // the Win chances card of One v. One
   {const bd=document.querySelector('.ob[data-o=die]');if(bd){bd.textContent='Target order'}}      // against players the order is the order of being hit, against epics it is the target order
@@ -3860,6 +3860,38 @@ async function tierHintRun(gen,body0){
   body.innerHTML=`<p>Current tiers: <b>${fmt(base)}</b>, full revive <b>${kg(g0)}</b> gold</p>${bestH('&#128165; Best damage',dBest,'No other choice of tiers gives more damage.')}${bestH('&#128176; Best efficiency',effBest?[effBest]:[],'No other choice of tiers gives more damage per gold.',1)}<p class="mu tcalt0">Next best alternatives</p><div class="pbrow tctab"><button type="button" class="tg vb" data-t="d">&#128165; Max. damage</button><button type="button" class="tg vb" data-t="e">&#128176; Max. efficiency</button></div><div class="tcpd" hidden>${alt(dAlts,'No more alternatives.')}</div><div class="tcpe" hidden>${alt(eAlts,'No more alternatives.',1)}</div>`;
   body.querySelectorAll('.tctab .vb').forEach(b=>b.addEventListener('click',()=>{const on=!b.classList.contains('on');body.querySelectorAll('.tctab .vb').forEach(x=>x.classList.toggle('on',on&&x===b));body.querySelector('.tcpd').hidden=!(on&&b.dataset.t=='d');body.querySelector('.tcpe').hidden=!(on&&b.dataset.t=='e')}));
 }
+// 26.5.27 Renegades, the Tier check (the user): the tiers with the lowest average revive gold over the chosen level's cities. Every choice of tiers gets its just enough Leadership (renFit, to 0.3 %),
+// then the real fight against every city (renCityRun, No random effect); a choice counts only when the just enough rule holds (every city beaten with 1-in-100 bad luck, Troops n / n) and the real fight beats every city. Per type (Guardsmen, Specialists, Engineers, Monsters): the lowest tier is taken out while that is cheaper (never the top one),
+// a search per type: every range of tiers from your top one down (top..t) and every tier switched on or off; the first cheaper choice is taken, passes until nothing changes (at most 6). Never a tier above your highest ticked one of the type.
+async function tierHintRen(gen,body){
+  const P=getP(),l=$('renLv')?$('renLv').value:'';if(!l||!RENREP[l]||!RENREP[l].length){body.innerHTML='<p>Choose a level first.</p>';return}
+  const sel0=[];['E','S','G','M'].forEach(c=>{for(let i=1;i<=9;i++){const el=$('s'+c+i);if(el&&el.checked)sel0.push(c+i)}});
+  const types=['G','S','E','M'].filter(c=>sel0.some(x=>x[0]==c)&&(c=='M'?P.capM>0:P.capA>0));if(!types.length){body.innerHTML='<p>Nothing to check: tick some tiers and enter Leadership first.</p>';return}
+  const kk=a=>[...a].sort((x,y)=>key(x)-key(y)).join(','),det=new Map();let n=0,LY=0;
+  const ev=async sel=>{const k=kk(sel);if(det.has(k))return det.get(k);n++;if(performance.now()-LY>40){body.innerHTML=`<p data-w=1>Checking the tiers... calculation ${n}</p>`;await new Promise(r=>setTimeout(r,0));LY=performance.now();if(gen!==HINTGEN)return null}
+    const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l,0.003),Q={...P,capA:c!=null?c:P.capA},res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
+    let sum=0,won=c!=null||renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityRun(D,i,true,null,{quiet:true});sum+=r.gold;lo=Math.min(lo,r.gold);hi=Math.max(hi,r.gold);if(!r.won)won=false});      // won: the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
+    const r={sel:O,lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won};det.set(k,r);return r};
+  const better=(a,b)=>a.won&&(!b.won||a.avg<b.avg*(1-HGAIN));
+  let cur=sel0.slice(),best=await ev(cur);if(!best)return;const base=best;
+  for(let pass=0;pass<6;pass++){let changed=false;      // 26.5.27 first better move wins, passes until nothing changes: per type, every range of tiers from the top down (top..t), then every tier switched on or off (never the top one)
+    for(const c of types){const top=Math.max(...cur.filter(x=>x[0]==c).map(x=>+x.slice(1))),lo0=c=='M'?3:1,rest=()=>cur.filter(x=>x[0]!=c),mine=()=>cur.filter(x=>x[0]==c),have=t=>!!$('s'+c+t);
+      const moves=[];for(let t=top;t>=lo0;t--){const r=[];for(let u=top;u>=t;u--)if(have(u))r.push(c+u);moves.push(r)}
+      for(let t=top-1;t>=lo0;t--){if(!have(t))continue;const m=mine();moves.push(m.includes(c+t)?m.filter(x=>x!=c+t):[...m,c+t])}
+      for(const mv of moves){if(!mv.length)continue;const cand=[...rest(),...mv];if(kk(cand)==kk(cur))continue;const r=await ev(cand);if(!r)return;if(better(r,best)){cur=cand;best=r;changed=true}}}
+    if(!changed)break}
+  if(gen!==HINTGEN)return;
+  const fin=async sel=>{const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q={...P,capA:c!=null?c:P.capA},res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
+    let sum=0,won=c!=null||renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityRun(D,i,true,null,{quiet:true});sum+=r.gold;lo=Math.min(lo,r.gold);hi=Math.max(hi,r.gold);if(!r.won)won=false});return{lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won}};      // the shown numbers: the same as the page (renFit to 0.05 %)
+  const add=cur.filter(x=>!sel0.includes(x)),rem=sel0.filter(x=>!cur.includes(x)),ls=a=>a.sort((x,y)=>key(x)-key(y)).join(', '),kg=x=>x>=1e6?(x/1e6).toPrecision(3)+'M':x>=1e3?(x/1e3).toPrecision(3)+'K':String(Math.round(x)),fl=x=>Math.round(x).toLocaleString('en-US');
+  const b0=await fin(sel0),b1=add.length||rem.length?await fin(cur):b0;if(gen!==HINTGEN)return;
+  const nr=s=>'<span data-notr>'+s+'</span>',pc=(a,b)=>{const v=(a/b-1)*100;return(v>=0?'+':'−')+Math.abs(v).toFixed(1)+' %'};
+  const lines=(r,d)=>`<span>Average a city: ${nr('<b>'+kg(r.avg)+'</b>')}${d?' ('+nr(d)+')':''}</span><br><span>Revive gold: ${nr(r.lo==r.hi?kg(r.lo):kg(r.lo)+' – '+kg(r.hi))}</span><br><span>Leadership: ${nr(fl(r.lead))}</span>`;
+  if(!b0.won&&!b1.won){body.innerHTML=`<p>Renegades ${l}: no choice of your tiers beats every city with 1-in-100 bad luck.</p>`;return}
+  body.innerHTML=`<p>Renegades ${l}: the tiers with the lowest average revive gold over its cities (the real fight, just enough Leadership).</p>`
+    +(add.length||rem.length?`<p class="tcb"><small>&#128176; Least revive gold</small>${[add.length?'tick <b>'+ls(add)+'</b>':'',rem.length?'untick <b>'+ls(rem)+'</b>':''].filter(Boolean).join(' and ')}<br>${lines(b1,b0.won?pc(b1.avg,b0.avg):'')}</p><p class="mu">Now:<br>${b0.won?lines(b0):'Your tiers do not beat every city with 1-in-100 bad luck.'}</p>`
+      :`<p class="tcb"><small>&#128176; Least revive gold</small>Your ticked tiers already give the lowest revive gold.<br>${lines(b0)}</p>`)
+    +`<p class="mu">${n} choices of tiers checked.</p>`}
 function closeTierCheck(){HINTGEN++;$('tcm').hidden=true}
 let TCC=null;      // 20.4.2: the last finished Tier check {sig, node}: with the same inputs and tiers the button only shows / hides it again, no new run
 const tcSig=()=>{const d=snap();return JSON.stringify([d.vals,d.chk,d.atk,d.mode,d.enemy,ATK=='monsters'?[d.X,$('monster').value]:0])};
@@ -3868,7 +3900,7 @@ function tierBubble(){      // 19.1: the Tier check result is shown in a bubble 
   if(TCC&&TCC.sig===sig){if(a.dataset.open=='1'){closeBubble()}else{a.dataset.open='1';tcOn(1);a.innerHTML='';a.appendChild(TCC.node)}return}      // nothing changed since the finished check: hide / show it
   TCC=null;a.dataset.open='1';a.innerHTML='<p class="mu" data-w=1>Checking the tiers...</p>';tcOn(1);const g=++HINTGEN;
   const b=document.createElement('div');b.className='tcb2';a.innerHTML='';a.appendChild(b);b.innerHTML='<p class="mu" data-w=1>Checking the tiers...</p>';
-  (getP().mon?tierHintMon(g,b):tierHint(g,b)).then(()=>{if(g===HINTGEN&&!b.querySelector('[data-w]'))TCC={sig,node:b}}).catch(()=>{})}
+  (getP().mon?tierHintMon(g,b):getP().ren?tierHintRen(g,b):tierHint(g,b)).then(()=>{if(g===HINTGEN&&!b.querySelector('[data-w]'))TCC={sig,node:b}}).catch(()=>{})}
 const tcOn=on=>document.querySelectorAll('.tcw .tc').forEach(b=>{b.classList.toggle('on',!!on);b.setAttribute('aria-pressed',on?'true':'false')});      // 20.4.3: the Tier check button is lit while its bubble is open (checking or showing the result)
 function closeBubble(){HINTGEN++;const a=$('tca');if(a){a.dataset.open='0';a.innerHTML=''}tcOn(0)}
 $('tcx').addEventListener('click',closeTierCheck);$('tcm').addEventListener('click',e=>{if(e.target===$('tcm'))closeTierCheck()});
