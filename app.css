@@ -665,3 +665,4 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .stwl{display:inline-flex;align-items:center;gap:5px;line-height:18px}.stwl .rlic{width:18px;height:18px;margin:0;vertical-align:middle}      /* 26.5.2 the wall icon in the Renegades level tile */
 .stsep{display:block;border-top:1px solid var(--bd);margin:7px 0 6px}      /* 26.5.14 a line before the walls' health and before the engineers' damage */
 #renLul{margin:10px 0 0}      /* 26.5.20 the Leadership choice under the level button */
+#br .rcity{margin:0 0 10px}      /* 26.5.21 the city of the Renegades battle report */

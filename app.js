@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.20';
+const APP_VERSION='26.5.21';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2572,6 +2572,40 @@ function hitHtml(P,list,order){
     h+=`<div class="oi"><span class="no${k>99?' wd':''}">${k}</span>${ICD[s.name]?`<img class="ic2" src="${ICD[s.name]}" alt="">`:''}<span class="nm">${esc(s.name)}${raidBadge(s)} <small class="mu">${factsHtml(s.name,P,s.n,s.hp)}</small></span></div>`});
   return h;
 }
+// 26.5.21 the Renegades battle report against one city of the chosen level (the user): the healthiest by default, any of them from the list on top. Before the battle the engineers strike the walls (their average, or rolled with the dice);
+// walls that stand kill renWallVic. Every round each living enemy stack strikes once (the strongest first) at the first living stack of our target order, and our living stacks strike (the strongest first; the sides take turns);
+// the city falls when our damage reaches its health, the healthiest enemy stacks keep the health left into the next round: the same fight as the least revive gold count (renGoldFight), told strike by strike.
+let RENCITY=null,BRCSEL='';
+const renCityDef=l=>{const R=RENREP[l]||[];let b=0;R.forEach((r,i)=>{if(renHP(r)>renHP(R[b]))b=i});return b};      // the healthiest city of the level
+function renCityHtml(D){const P=D.P,l=D.l,R=RENREP[l];if(!RENCITY||RENCITY.l!==l||!(RENCITY.k<R.length))RENCITY={l,k:renCityDef(l)};const k=RENCITY.k,hb=renCityDef(l);
+  BRCSEL='<label class="bi rcity"><span>City</span><select class="rcsel" data-l="'+l+'">'+R.map((r,i)=>'<option value="'+i+'"'+(i==k?' selected':'')+'>'+(i+1)+' · '+fmt(renHP(r))+' · '+r.split(',').filter(x=>!renWallName(renUnit(x))).length+' stacks'+(i==hb?' · healthiest':'')+'</option>').join('')+'</select></label>';
+  const ex=THEOEXP,rng=THEO.rngMk(THEOSEED),num=x=>Math.round(x).toLocaleString(),tl=templeLv(),tf=tl>=1?TEMPLE[tl-1]:1,ix={};D.order.forEach((n,i)=>ix[n]=i);
+  const L=D.all.filter(x=>x.n>0&&TRN[x.name]).sort((a,b)=>(ix[a.name]??1e9)-(ix[b.name]??1e9)).map(x=>{const t=TRN[x.name];return{s:x,t,n:x.n,p:x.n*x.hp,ci:DEFCAT.indexOf(t.cat),ty:t.type}});
+  const us=R[k].split(',').map(x=>[renUnit(x),+x.slice(x.lastIndexOf(':')+1)]),wl=us.find(([n])=>renWallName(n)),
+    E=us.filter(([n])=>!renWallName(n)&&(TRN[n]||RENX[n])).map(([n,u])=>{const t=TRN[n]||RENX[n];return{name:n,n:u,hp:t.hp,str:t.str,spec:t.cls=='S'&&t.cat!='Scout'?2:1,vs:t.vs||[],vt:t.vt||{}}});
+  const H=renHP(R[k]),icS=x=>x.replace(/class="[^"]*"/,'class="ic2"'),city=icS(renImg(l)||'<span class="ic2"></span>'),cnm='Renegades '+l+' · city '+(k+1),lose=(x,u)=>Math.floor(u*REV/100+1e-9)*(x.t.gold||0)/tf;
+  let left=H,gold=0,lostU=0,td=0,ad=0,nd=0,ns=0,ed=0,es=0,h='';
+  if(wl){const W=RENWALL[wl[0]]?renWallHP(R[k]):null,eg=renEngSt(P,L.map(x=>x.s)),gz=()=>{let a=0;while(!a)a=rng();return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*rng())},dmg=ex?eg.m:Math.min(eg.bx,Math.max(eg.b0,eg.m+gz()*eg.sd)),down=W!=null&&dmg>=W;
+    h+='<div class="brh">Before the battle</div>';
+    if(eg.m>0)h+=brRow({we:true,ourIc:icS(RCANNON),ourName:'Engineers',enName:esc(wl[0]),enCnt:num(wl[1]),enIc:icS(RWALL),enDead:down,l2:'<b>+'+num(dmg)+'</b> damage · '+(W==null?'no card of the walls yet':down?'walls down':'walls stand, '+num(W-dmg)+' health left')});
+    if(!down){const vv=renWallVic(L.map(x=>x.s)),v=vv&&L.find(x=>x.s===vv);if(v){gold+=lose(v,v.n);lostU+=v.n;h+=brRow({we:false,ourIc:brImg(v.s.name),ourDead:true,ourName:esc(v.s.name),ourSub:num(v.n),enName:esc(wl[0]),enCnt:num(wl[1]),enIc:icS(RWALL),l2:'<b>−'+num(v.p)+'</b> damage · killed before the battle'});v.n=0;v.p=0}}}
+  let sv=E.map(e=>({e,u:e.n})),won=false,rd=0,dead=false;
+  while(!won&&!dead&&rd<8){rd++;h+='<div class="brh">Round '+rd+'</div>';
+    const oq=L.filter(x=>x.n>0).sort((a,b)=>b.n*b.s.str*(b.s.f||1)-a.n*a.s.str*(a.s.f||1)),eq=sv.filter(x=>x.u>0).sort((a,b)=>b.u*b.e.str*b.e.spec-a.u*a.e.str*a.e.spec);
+    let turn=ex||rd>1||rng()<0.5?'o':'e',io=0,ie=0;
+    while(io<oq.length||ie<eq.length){
+      if(turn=='o'&&io<oq.length){const x=oq[io++];if(x.n>0&&left>0){const t=x.t,d0=tot(x.n,x.s.str*(x.s.f||1)),pc=ddp(t,P),pt=Math.min(1,dsp(t,P)+(P.dsA||0)/100);ed+=pc*(1+pt);es+=pt;ad+=d0*(1+pc)*(1+pt);
+          const hit=(d,tg)=>{td+=d;left-=d;h+=brRow({we:true,ourIc:brImg(x.s.name),ourName:esc(x.s.name),ourSub:num(x.n),enName:cnm,enIc:city,enDead:left<=0,tg,l2:'<b>+'+num(d)+'</b> damage · '+(left>0?'city health <span data-notr>'+fmt(left)+'</span>':'the city is beaten')})};
+          if(ex)hit(d0*(1+pc)*(1+pt),'');else{const m1=rng()<pc?2:1,sd=rng()<pt,m2=sd?(rng()<pc?2:1):0;nd+=(m1>1?1:0)+(m2>1?1:0);ns+=sd?1:0;hit(d0*m1,m1>1?'<i>double damage</i>':'');if(sd&&left>0)hit(d0*m2,'<i>double strike</i>'+(m2>1?'<i>double damage</i>':''))}}}
+      else if(turn=='e'&&ie<eq.length){const a=eq[ie++],e=a.e,x=L.find(y=>y.n>0);if(!x){dead=true;break}
+        const dm=a.u*e.str*e.spec*(1+(e.vs[x.ci]||0)+(x.ty&&e.vt[x.ty]||0)),n0=x.n,p0=x.p;x.p=Math.max(0,x.p-dm);x.n=x.p>0?Math.min(n0,Math.ceil(x.p/x.s.hp-1e-9)):0;const lu=n0-x.n;gold+=lose(x,lu);lostU+=lu;
+        h+=brRow({we:false,ourIc:brImg(x.s.name),ourDead:x.n==0,ourName:esc(x.s.name),ourSub:num(n0),enName:esc(e.name),enCnt:num(a.u),enIc:brImg(e.name),l2:'<b>−'+num(Math.min(dm,p0))+'</b> damage'+(x.n>0?' · '+num(lu)+' killed, still fighting':'')})}
+      turn=turn=='o'?'e':'o'}
+    if(left<=0){won=true;break}
+    let r=left;sv=[];E.slice().sort((a,b)=>b.n*b.hp-a.n*a.hp).forEach(e=>{if(r<=0)return;const hh=e.n*e.hp;if(r>=hh){sv.push({e,u:e.n});r-=hh}else{sv.push({e,u:Math.ceil(r/e.hp)});r=0}})}      // the healthiest enemy stacks keep the health left
+  h='<div class="br"><div class="brh">'+(won?'The city is beaten in round '+rd:dead?'Our army is gone':'Not beaten after 8 rounds')+' · revive gold '+num(gold)+' · '+num(lostU)+' units lost</div>'+h+'</div>';
+  const fm=x=>{const u=['','K','M','B','T'];let i=0,v=x;while(v>=1e3&&i<4){v/=1e3;i++}return(+v.toPrecision(3)).toString()+u[i]};
+  BRFXH=brFxBox(ex,[[nd,ed,'double damage'],[ns,es,'double strikes']],ex?'':'<div>total <b>'+fm(td)+'</b></div>');return h}
 // Under the mode buttons ONE of three lists is open at a time: the target order, the hitting order or the battle report (OVK; none at the start). The report and the hitting order are drawn only while they are open.
 let OVK=null;
 const fxOn=P=>!!P&&Object.keys(P).some(k=>/^(dd|ds|dh)[A-Za-z]+$/.test(k)&&P[k]>0);      // the Random effects tile is shown when ANY Double damage / Double strike chance is above 0: the class and army bonuses and the Double strike of the four monster groups
@@ -2581,10 +2615,10 @@ function drawBR(){
   document.querySelectorAll('.ob').forEach(b=>{const on=b.dataset.o===OVK;b.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on))});
   if(!BRD){BRFXH='';fxPlace();return}
   if(KSLITE){BRFXH='';return}      // the first Killshot pass only finds the army: no report, no Random effects (the pass that is drawn builds them)
-  BRFXH='';const rep=BRD.fx?theoReport(BRD):OVK==='rep'?battleHtml(BRD.P,BRD.list,BRD.order,BRD.sc):'';      // 23.9.36 the battle report is built only while it is open (the Random effects block is inside it)      // always built: it also gives the Random effects block of the summary (One v. One with found stacks: a fight against the known enemy)
+  BRFXH='';BRCSEL='';const rep=BRD.fx?theoReport(BRD):OVK==='rep'?(BRD.P.ren&&BRD.l&&RENREP[BRD.l]&&RENREP[BRD.l].length&&BRD.all?renCityHtml(BRD):battleHtml(BRD.P,BRD.list,BRD.order,BRD.sc)):'';      // 26.5.21 Renegades with a level: the fight against one of its cities      // 23.9.36 the battle report is built only while it is open (the Random effects block is inside it)      // always built: it also gives the Random effects block of the summary (One v. One with found stacks: a fight against the known enemy)
   {const kt=document.querySelector('#rsm [data-kt]');if(kt&&BRD.P.kill){const h=ksTile(BRD.P,BRD.list,BRD.order);if(h)kt.outerHTML=h}}      // the Killshot score follows the roll
   fxPlace();requestAnimationFrame(fxPlace);      // again after the summary is drawn
-  if(OVK==='rep')$('br').innerHTML=(BRFXH&&fxOn(BRD.P)?BRFXH:'')+rep;
+  if(OVK==='rep')$('br').innerHTML=BRCSEL+(BRFXH&&fxOn(BRD.P)?BRFXH:'')+rep;
   if(OVK==='rep'&&!PICSOK)picsLoad().then(()=>{if(OVK==='rep'&&PICSOK)drawBR()});      // 23.9.38 the epic troop pictures arrive: drawn again      // the Random effects bubble (buttons, double damage, double strikes, points) sits at the top of the opened report
   else if(OVK==='hit')$('ho').innerHTML=BRD.fx?theoHits(BRD.fx):hitHtml(BRD.P,BRD.list,BRD.order);
   else if(OVK==='die'&&BRD.fx)$('os').innerHTML=theoDying(BRD.fx);
@@ -3161,7 +3195,7 @@ function calcRun0(){
   {const m=P.mon?null:MODEINFO[P.kill?'kill':P.arena?'arena':P.lava?'lava':P.pm?'pm':P.cpd?'cpd':P.cp?'cp':P.ren?'ren':String(P.enemy)],el=$('mdi');if(el){el.hidden=!m&&!pvOff;if(pvOff)el.innerHTML='<b>Attack players</b> - The PvP modes are switched off for now.';else if(m){const ik=({'4':'reg','8':'reg','3':'sn','6':'sn',kill:'sn',kill4:'sn',cp:'pv1',cpd:'pv1'})[P.kill?(P.kill4?'kill4':'kill'):P.pm?'pm':P.cpd?'cpd':P.cp?'cp':P.ren?'ren':String(P.enemy)]||'pvm',ic=document.querySelector('#mics [data-i="'+ik+'"] svg');el.innerHTML=(ic?ic.outerHTML:'')+'<span><b>'+m[0].replace(/^(Regular|Sniper|Pv1|PvMany) \u00b7 /,'')+'</b>'+''+' - '+m[1]+'</span>'}}}      // the explanation under the mode buttons (the tier tips under Tiers to use are fixed text, both are always shown)
   let RWB=null;if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'';if(l&&RENREP[l]){const ls=[...A,...Mo,...U.list],ge=renEngR(P,ls);if(RENREP[l].some(r=>renWallUnk(r)||renWallHP(r)>ge[0]))RWB=renWallVic(ls)}}      // 26.5.4 Renegades: when a wall of the level may stand (the engineers' 95 % low end falls short of it), the wall kills our biggest-health stack before the fight: the damage, the strikes and the Battle report are for the fight without it
   const SCF=score(P,[...A,...Mo,...U.list],[...st.so,...U.ord]),sc=RWB?score(P,[...A,...Mo,...U.list].filter(s=>s!==RWB),[...st.so,...U.ord]):SCF;
-  BRD={P,list:[...A,...Mo,...U.list].filter(s=>s!==RWB),order:[...st.so,...U.ord],sc,fx};
+  BRD={P,list:[...A,...Mo,...U.list].filter(s=>s!==RWB),order:[...st.so,...U.ord],sc,fx,all:[...A,...Mo,...U.list],l:P.ren&&ATK=='players'&&$('renLv')?$('renLv').value:''};      // 26.5.21 all: the whole army (the walls' victim too) and the level, for the city report
   if(KSLITE)return;      // 23.9.36 the first Killshot pass only finds the army (which rules the Killshot uses): nothing more is built
   trackUse(P);
   K4OK=false;K4LO=3;{const e=ATK=='epics'&&!P.ren&&!P.cp&&!P.one&&!P.pm?EPICS.find(x=>x.n==$('epic').value):null;
@@ -3914,7 +3948,8 @@ document.addEventListener('input',e=>{const t=e.target;if(t.classList&&t.classLi
 document.addEventListener('focusin',e=>{const t=e.target;if(!(t.matches&&t.matches(NUMBOX)))return;t._typed=false;if(t.value!==''&&parseFloat(String(t.value).replace(/,/g,''))===0){t.placeholder='0';t.value=''}});
 document.addEventListener('input',e=>{if(e.target.matches&&e.target.matches(NUMBOX))e.target._typed=true});
 document.addEventListener('focusout',e=>{const t=e.target;if(!(t.matches&&t.matches(NUMBOX)))return;if(t.value.trim()===''){t.value='0';if(t._typed){clearTimeout(CALCT);calc()}}t._typed=false});
-document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('tabin'))return;if(e.target.id=='xfile'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)xShot(f);return}if(e.target.id=='xt')return;if(e.target.type=='checkbox')refresh();else calc()});      // leaving a box (or a tick, a list) calculates at once
+document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('tabin'))return;if(e.target.classList&&e.target.classList.contains('rcsel')){RENCITY={l:e.target.dataset.l,k:+e.target.value};drawBR();return}      // 26.5.21 the city of the Renegades battle report
+  if(e.target.id=='xfile'){const f=e.target.files&&e.target.files[0];e.target.value='';if(f)xShot(f);return}if(e.target.id=='xt')return;if(e.target.type=='checkbox')refresh();else calc()});      // leaving a box (or a tick, a list) calculates at once
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches&&e.target.matches(NUMBOX)){e.preventDefault();calc()}});      // Enter in a number box = calculate now, without waiting
 document.addEventListener('dblclick',e=>{const t=e.target.closest&&e.target.closest('.tab[data-t]');if(t)rename(+t.dataset.t)});
 // start: target order for a full enemy stack, with the default tiers
