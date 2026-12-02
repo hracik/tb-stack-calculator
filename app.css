@@ -666,3 +666,7 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .stsep{display:block;border-top:1px solid var(--bd);margin:7px 0 6px}      /* 26.5.14 a line before the walls' health and before the engineers' damage */
 #br .rcity{margin:0 0 10px}      /* 26.5.21 the city of the Renegades battle report */
 #br .brwd>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;padding:4px 0}#br .brwd>summary::-webkit-details-marker{display:none}#br .brwd>summary::before{content:'\25B8';font-size:12px;letter-spacing:0}#br .brwd[open]>summary::before{content:'\25BE'}      /* 26.5.22 the fight on the walls folds */
+#totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:90;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--ac);box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .2s}      /* 26.7.4 the scroll to top button: shows after one screen of scrolling */
+#totop.on{opacity:.92;transform:none;pointer-events:auto}
+#totop:hover{opacity:1;border-color:var(--ac)}
+#totop:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
