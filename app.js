@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.9.7';
+const APP_VERSION='26.9.8';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2074,6 +2074,10 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
   const lowBuf=()=>{const b=buf.filter(s=>s.n>0);return b.length?Math.min(...b.map(s=>tot(s.n,s.hp))):H16()};      // the level the block stays below: the smallest stack of the buffer zone (the last of the 16 when there is no buffer)
   const spx=s=>{const q=TRN[s.name];return q&&P.pvp&&q.cls=='S'&&q.cat!='Scout'?2:1},DK=new Map(),dkf=s=>{let v=DK.get(s.name);if(v===undefined){const q=TRN[s.name];v=q?spx(s)*(1+((q.vt||{}).Human||0)/mults(q,P)[1]):1;DK.set(s.name,v)}return v};      // 26.7.3 how deadly a stack is to a Renegade (Human) that cannot kill anything: units x strength x the Specialists' x2 x its bonus against Humans (the battle rules' tie)
   const hdl=b=>{let m=Infinity;const k=spx(b);for(const h of head)if(h.n>0&&spx(h)==k&&!isE(h)){const v=tot(h.n,h.str)*dkf(h);if(v<m)m=v}return m},capD=b=>{const m=hdl(b);if(isFinite(m)&&b.n>0&&tot(b.n,b.str)*dkf(b)>=m)b.n=Math.max(0,Math.ceil(m/dkf(b)/b.str)-1)};      // 26.7.3 the buffer zone stays less deadly than the head (the user): a buffer stack below the least deadly head stack of its kind (Specialists / the others), so a Renegade that cannot kill (Panoptic) wounds the head, not the buffer
+  const mtD=()=>{      // 26.9.8 the mounted Specialists of the buffer zone stay at least one unit less deadly than its other Specialists (the user): a Renegade that cannot kill (Panoptic) wounds a non-mounted one, so the mounted ones keep their health for a strike with a bonus against mounted (Royal Lion II), which then stays in the buffer zone (before: a rounding of 0.04 % decided it)
+    const isS=s=>spx(s)==2&&TRN[s.name]&&TRN[s.name].cls=='S',dl=s=>tot(s.n,s.str)*dkf(s);let m=Infinity;
+    buf.forEach(s=>{if(s.n>0&&isS(s)&&s.cat!='Mounted'){const v=dl(s);if(v<m)m=v}});if(!isFinite(m))return;
+    buf.forEach(s=>{if(s.n>0&&isS(s)&&s.cat=='Mounted'&&dl(s)>=m)s.n=Math.max(0,Math.ceil(m/dkf(s)/s.str)-1)})};
   const chainD=()=>{      // 26.9.3 the deadliness falls along the order for the Specialists (x2: a Renegade that cannot kill anything, Panoptic, hits the deadliest; the user: the S8 / S9 take that hit): every block stack of a tier stays below the least deadly Specialists stack of the buffer zone (the head when there is none) and of every higher tier of the block
     const isS=s=>spx(s)==2&&TRN[s.name]&&TRN[s.name].cls=='S',dl=s=>tot(s.n,s.str)*dkf(s),mn=L=>{let m=Infinity;L.forEach(s=>{if(s.n>0&&isS(s)){const v=dl(s);if(v<m)m=v}});return m};
     let ref=mn(buf);if(!isFinite(ref))ref=mn(head);if(!isFinite(ref))return;
@@ -2084,6 +2088,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     A.forEach(s=>{s.n=Math.floor(x*s.w/s.hp)});chainT(head,isE);
     const H=H16(),S=S16();
     if(isFinite(H))buf.forEach(s=>{if(tot(s.n,s.hp)>=H)s.n=fitN(H-1,s.hp);if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str);capD(s)});
+    mtD();      // 26.9.8 before the block takes its level from the buffer zone
     chain(rest,true,lowBuf()-1);
     if(isFinite(S))rest.forEach(s=>{if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str)});
     chainD();
@@ -2105,7 +2110,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     run(lo);
   }else A.forEach(s=>s.n=0);
   if(!(P.renH>0)){const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]})}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
-  chainD();      // 26.9.3 again after the leftover (it may lift a block stack)
+  mtD();{const lb=lowBuf();if(isFinite(lb))rest.forEach(s=>{if(s.n>0&&tot(s.n,s.hp)>=lb)s.n=fitN(lb-1,s.hp)})}chainD();      // 26.9.3 again after the leftover; 26.9.8 the block stays below the buffer zone after that cut (it may lift a block stack)
   // the monsters are in the block: the same health level as the rest of the Leadership (no step, no extra gap; below the buffer zone when there is no rest of the Leadership), their strength below the last of the first 16;
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
