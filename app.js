@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.39';
+const APP_VERSION='26.5.40';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2580,7 +2580,7 @@ function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5
   const foe=e=>{const x=THEO.pickTarget(e,O);if(!x)return;const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
       if(!o.quiet)h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};      // 26.5.33 the enemy strikes where it does the most real damage (the user: battle rules - its bonuses against our types count; a tie: the deadliest of our stacks), not along our target order
   let rd=0,last='e';const alive=X=>X.some(x=>x.n>0);
-  while(alive(E)&&alive(O)&&rd<12){rd++;h+='<div class="brh">Round '+rd+'</div>';
+  while(alive(E)&&alive(O)&&rd<1000){rd++;h+='<div class="brh">Round '+rd+'</div>';      // 26.5.40 no round limit (the user): the fight goes on until one side is gone; 1000 only guards against a fight where nobody can hurt anybody
     const done=new Set(),nx=X=>{let b=null;X.forEach(x=>{if(x.n>0&&!x.wall&&!done.has(x)&&(!b||x.n*x.str>b.n*b.str))b=x});return b};      // the strongest living stack of a side that has not struck in this round
     let turn=rd==1?(ex||rng()<0.5?'o':'e'):(last=='o'?'e':'o');
     for(;;){if(!alive(E)||!alive(O))break;const a=nx(turn=='o'?O:E),b=nx(turn=='o'?E:O);if(!a&&!b)break;if(!a){turn=turn=='o'?'e':'o';continue}
