@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.38';
+const APP_VERSION='26.5.39';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1997,13 +1997,15 @@ function allocWhole(P,live){                         // Killshot: the exact solu
   if(ok)topUp(live,Mo,P.capM);        // ... and the Dominance
   return{A,Mo};
 }
-function topUpRen(head,buf,rest,cap){      // Renegades: the leftover goes to the stack furthest below the level that may take a unit. A stack of the ordered head stays strictly below the one before it in health AND strength; a stack of the buffer zone stays below the last of the 16 in health AND strength (no rule between the buffer stacks); a stack of the block stays below the whole buffer zone in health and below the last of the 16 in strength (14.16)
+function topUpRen(head,buf,rest,cap,engs=[]){      // Renegades: the leftover goes to the stack furthest below the level that may take a unit. A stack of the ordered head stays strictly below the one before it in health AND strength; a stack of the buffer zone stays below the last of the 16 in health AND strength (no rule between the buffer stacks); a stack of the block stays below the whole buffer zone in health and below the last of the 16 in strength (14.16)
   const A=[...head,...buf,...rest];let left=cap-usedOf(A);
   if(!(left>0))return;
   const hs=head.filter(s=>s.n>0),bs=buf.filter(s=>s.n>0),rs=rest.filter(s=>s.n>0);
   if(!hs.length&&!bs.length&&!rs.length)return;
+  const eLive=engs.filter(s=>s.n>0),ePrev=s=>{const i=eLive.indexOf(s);return i>0?eLive[i-1]:null};      // 26.5.39 the engineers' total strength falls with the tier
   const ok=(s,k)=>{
     if(s.cost>left||!(s.hp>0))return false;
+    {const pe=ePrev(s);if(pe&&tot(s.n+1,s.str)>=tot(pe.n,pe.str))return false}
     const l16=hs.length?hs[hs.length-1]:null;
     if(k=='h'){const p=s.i16>0?hs[s.i16-1]:null;return !p||(tot(s.n+1,s.hp)<tot(p.n,p.hp)&&tot(s.n+1,s.str)<tot(p.n,p.str))}
     if(k=='b')return !l16||(tot(s.n+1,s.hp)<tot(l16.n,l16.hp)&&tot(s.n+1,s.str)<tot(l16.n,l16.str));
@@ -2027,12 +2029,14 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
   const l16=()=>{const h=head.filter(s=>s.n>0);return h.length?h[h.length-1]:null};
   const H16=()=>{const l=l16();return l?tot(l.n,l.hp):Infinity},S16=()=>{const l=l16();return l?tot(l.n,l.str):Infinity};      // the health and the strength of the last of the ordered head (the buffer zone is no reference for the strength of the block)
   const lowBuf=()=>{const b=buf.filter(s=>s.n>0);return b.length?Math.min(...b.map(s=>tot(s.n,s.hp))):H16()};      // the level the block stays below: the smallest stack of the buffer zone (the last of the 16 when there is no buffer)
+  const engs=A.filter(s=>{const q=TRN[s.name];return q&&q.cls=='E'}).sort((x,y)=>TRN[y.name].tier-TRN[x.name].tier),engChain=()=>{let pv=null;engs.forEach(s=>{if(!(s.n>0))return;if(pv&&tot(s.n,s.str)>=tot(pv.n,pv.str))s.n=fitN(tot(pv.n,pv.str)-1,s.str);if(s.n>0)pv=s})};      // 26.5.39 the engineers of the Leadership: the total strength falls with the tier (E9, E8 ... E1), at least one unit step, so they strike the walls in that order (the user: no gain, no loss, more practical)
   const run=x=>{
     A.forEach(s=>{s.n=Math.floor(x*s.w/s.hp)});chainT(head);
     const H=H16(),S=S16();
     if(isFinite(H))buf.forEach(s=>{if(tot(s.n,s.hp)>=H)s.n=fitN(H-1,s.hp);if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str)});
     chain(rest,true,lowBuf()-1);
     if(isFinite(S))rest.forEach(s=>{if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str)});
+    engChain();
     return usedOf(A)};
   if(X0>0){      // the highest level the rules and the budget allow (the cuts of the strength rule free Leadership; the level goes up until it is used)
     let lo=X0,hi=X0*1.1;
@@ -2040,7 +2044,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     if(run(hi)<=P.capA)lo=hi;else for(let k=0;k<45;k++){const mid=(lo+hi)/2;if(run(mid)<=P.capA)lo=mid;else hi=mid}
     run(lo);
   }else A.forEach(s=>s.n=0);
-  topUpRen(head,buf,rest,P.capA);
+  topUpRen(head,buf,rest,P.capA,engs);
   // the monsters are in the block: the same health level as the rest of the Leadership (no step, no extra gap; below the buffer zone when there is no rest of the Leadership), their strength below the last of the first 16;
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
@@ -3883,7 +3887,7 @@ async function tierHintRen(gen,body){
   const types=['G','S','E','M'].filter(c=>sel0.some(x=>x[0]==c)&&(c=='M'?P.capM>0:P.capA>0));if(!types.length){body.innerHTML='<p>Nothing to check: tick some tiers and enter Leadership first.</p>';return}
   const kk=a=>[...a].sort((x,y)=>key(x)-key(y)).join(','),det=new Map();let n=0,LY=0;
   const ev=async sel=>{const k=kk(sel);if(det.has(k))return det.get(k);n++;if(performance.now()-LY>40){body.innerHTML=`<p data-w=1>Checking the tiers... calculation ${n}</p>`;await new Promise(r=>setTimeout(r,0));LY=performance.now();if(gen!==HINTGEN)return null}
-    const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l,0.003),Q={...P,capA:c!=null?c:P.capA},res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
+    const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q={...P,capA:c!=null?c:P.capA},res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
     let sum=0,won=c!=null||renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityRun(D,i,true,null,{quiet:true});sum+=r.gold;lo=Math.min(lo,r.gold);hi=Math.max(hi,r.gold);if(!r.won)won=false});      // won: the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
     const r={sel:O,lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won};det.set(k,r);return r};
   const better=(a,b)=>a.won&&(!b.won||a.avg<b.avg*(1-HGAIN));
