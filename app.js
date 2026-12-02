@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.5.32';
+const APP_VERSION='26.5.33';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2541,7 +2541,7 @@ function hitHtml(P,list,order){
 }
 // 26.5.21 the Renegades battle report against one city of the chosen level (the user): the healthiest by default, any of them from the list on top. Before the battle the engineers strike the walls (their average, or rolled with the dice);
 // walls that stand kill renWallVic, then our other stacks take them down (26.5.30, the user: the walls always fall before the battle). 26.5.22 then a real fight (the user): the sides take turns, the strongest living stack that has not struck in the round strikes; our strike goes to the enemy stack where it does the most real damage (pickTarget: our bonus
-// against its type, no more than it has left; the damage past its health is lost), a Double strike to another stack by the same rule; the enemy strikes the first living stack of our target order; a stack killed before its turn does not strike.
+// against its type, no more than it has left; the damage past its health is lost), a Double strike to another stack by the same rule; the enemy strikes where it does the most real damage too (26.5.33, the battle rules: its bonuses against our types count); a stack killed before its turn does not strike.
 // Round 1: we start (No random effect) or a coin toss (the dice); later rounds: the side that did not make the last strike starts. The city is beaten when its last stack dies.
 let RENCITY=null,BRCSEL='',RENWOPEN=false;      // RENWOPEN: the fight on the walls shown open
 const renCityDef=l=>{const R=RENREP[l]||[];let b=0;R.forEach((r,i)=>{if(renHP(r)>renHP(R[b]))b=i});return b};      // the healthiest city of the level
@@ -2571,8 +2571,8 @@ function renCityRun(D,k,ex,rng,o={}){const P=D.P,l=D.l,R=RENREP[l];      // 26.5
       for(let r=0;r<50&&W.n>0&&O.some(x=>x.n>0);r++){if(r)eng.forEach(e=>{if(W.n>0&&e.a.n>0)our(e.a,[W])});O.filter(x=>x.n>0&&x.cls!='E').sort((x,y)=>y.n*y.str-x.n*x.str).forEach(a=>{if(W.n>0)our(a,[W])})}
       wh+=h;h=h0;fell=W.n<=0}      // 26.5.30 the walls always fall before the battle (the user): after they kill renWallVic our other stacks strike them, the strongest first (x20 for the engineers, the bonus against fortifications, no Specialists x2), until they fall (more passes: the engineers first); they do not strike again. Then the battle starts with every living stack
     h+='<details class="brwd"'+(RENWOPEN?' open':'')+'><summary class="brh">'+(down?'Before the battle · walls down':!wc?'Before the battle · no card of the walls yet':fell?'Before the battle · walls kill a stack, then fall':'Before the battle · walls stand')+'</summary>'+wh+'</details>'}
-  let io=0;const foe=e=>{while(io<O.length&&O[io].n<=0)io++;const x=O[io];if(!x)return;const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
-      if(!o.quiet)h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};
+  const foe=e=>{const x=THEO.pickTarget(e,O);if(!x)return;const c=cut(x,THEO.hitDmg(e,x,null,true));gold+=lose(x,c.lost);lostU+=c.lost;
+      if(!o.quiet)h+=brRow({we:false,ourIc:brImg(x.name),ourDead:x.n==0,ourName:esc(x.name),ourSub:num(c.n0),enName:esc(e.name),enCnt:num(e.n),enIc:brImg(e.name),l2:'<b>−'+num(c.real)+'</b> damage'+(x.n>0?' · '+num(c.lost)+' killed, still fighting':'')})};      // 26.5.33 the enemy strikes where it does the most real damage (the user: battle rules - its bonuses against our types count; a tie: the deadliest of our stacks), not along our target order
   let rd=0,last='e';const alive=X=>X.some(x=>x.n>0);
   while(alive(E)&&alive(O)&&rd<12){rd++;h+='<div class="brh">Round '+rd+'</div>';
     const done=new Set(),nx=X=>{let b=null;X.forEach(x=>{if(x.n>0&&!x.wall&&!done.has(x)&&(!b||x.n*x.str>b.n*b.str))b=x});return b};      // the strongest living stack of a side that has not struck in this round
