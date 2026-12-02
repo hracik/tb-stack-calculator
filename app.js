@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.7.0';
+const APP_VERSION='26.7.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -178,7 +178,7 @@ const TEMPLE=[1.04,1.06,1.08,1.11,1.13,1.16,1.19,1.22,1.27,1.33,1.36,1.40,1.44,1
 const RENLV=[100000000,120000000,144000000,173000000,207000000,249000000,299000000,358000000,430000000,516000000,619000000,743000000,892000000,1070000000,1280000000,1540000000,1850000000,2220000000,2660000000,3190000000,3830000000,4600000000,5520000000,6620000000,7950000000,9540000000,11400000000,13700000000,16500000000,19800000000,23700000000,28500000000,34200000000,41000000000,49200000000,59100000000,70900000000,85100000000,102000000000,122000000000,147000000000,176000000000,212000000000,254000000000,305000000000];
 // 24.15.0 Renegades: the enemy of each level, from the in-game battle reports (Mode - Renegades.md): one string per report, "troop:units". The total health is the plain base health of the troops (no bonuses);
 // the walls (Fortress Walls, the last stack of every report) are not in the total: our engineers strike them before the battle (RENWALL, renWalls). The Level box shows the range of the reports of that level.
-const RENREP={      // 26.5.19 levels 19 - 30, 32 and 33: one battle report each for 24, 26, 27, 29, 32, 33, no reports yet for the others (the whole Leadership); 26.5.32 level 22: 5 reports, level 27: a second one (their silver not known: null); 26.6.1 level 22: the 6th report and the silver of all 6
+const RENREP={      // 26.5.19 levels 19 - 30, 32 and 33: one battle report each for 24, 26, 27, 29, 32, 33, no reports yet for the others (the whole Leadership); 26.5.32 level 22: 5 reports, level 27: a second one (their silver not known: null); 26.6.1 level 22: the 6th report and the silver of all 6; 26.7.1 new reports: 23 (6), 27 (3rd), 28 (1st), 29 (4 more), 32 and 33 (2nd each) and their silver; the silver of the 2nd report of 27
 19:[],
 20:[],
 21:[],
@@ -189,7 +189,13 @@ const RENREP={      // 26.5.19 levels 19 - 30, 32 and 33: one battle report each
   'Rider V:2241,Deadshot V:3524,Spy V:935,Knight:315,Life Dragon:17,City Walls V:950',
   'Archer V:3621,Swordsman V:5060,Battle Griffin V:114,Deadshot V:2277,Spy V:734,Knight:373,Shedu:8,Golden Dragon:6,City Walls V:1343',
   'Battle Griffin V:123,Desert Vanquisher:55,Ettin:36,Knight:403,Cursed Dragon:7,Sphynx VI:18,Spy V:891,City Walls V:1327'],
-23:[],
+23:[
+  'Swordsman V:8882,Overlord:36,Rhino Rider:675,Spy V:1666,City Walls V:1651',
+  'Archer V:13572,Legionary VI:953,Golden Dragon:76,Spy V:1264,City Walls V:225',
+  'Swordsman V:5033,Lion Rider V:11048,Ettin:88,Overlord:17,Spy V:1311,City Walls V:1515',
+  'Battle Griffin V:271,Arbalester VI:1025,Cursed Dragon:17,Trailseeker VI:2567,Spy V:1478,City Walls V:1737',
+  'Archer V:4068,Spearman V:5201,Swordsman V:3128,Deadshot V:3302,Flaming Centaur:35,Golden Dragon:9,Cursed Dragon:6,Overlord:8,Life Dragon:7,Spy V:1175,City Walls V:1974',
+  'Rider V:1657,Battle Griffin V:184,Vulture V:3148,Deadshot V:3466,Ettin:35,Flaming Centaur:45,Knight:489,Jungle King:15,Sea Lord:12,Trailseeker VI:532,Spy V:1703,City Walls V:2006'],
 24:[
   'Spearman V:6253,Battle Griffin V:348,Desert Vanquisher:72,Flaming Centaur:161,Lightning Lord:24,Jungle King:27,Fire Lord:6,Rhino Rider:479,Spy V:2417,City Walls V:2282'],
 25:[],
@@ -197,10 +203,16 @@ const RENREP={      // 26.5.19 levels 19 - 30, 32 and 33: one battle report each
   'Mounted Knight VI:4614,Heavy Knight VI:24720,Swift Jaeger VI:2993,Jungle Destroyer:48,Warregal:52,Scarface:570,Jago:28,Eternal Cannoneer:17,City Walls VI:4317'],
 27:[
   'Battle Griffin VI:2409,Mounted Knight VI:5310,Swift Jaeger VI:5704,Ruby Golem:76,Jungle Destroyer:78,Slavic Warrior:1246,Galloper:456,City Walls VI:4817',
-  'Swift Jaeger VI:3479,Ruby Golem:169,Jungle Destroyer:457,Eternal Cannoneer:33,City Walls VI:6639'],
-28:[],
+  'Swift Jaeger VI:3479,Ruby Golem:169,Jungle Destroyer:457,Eternal Cannoneer:33,City Walls VI:6639',
+  'Battle Griffin VI:552,Vulture VI:12932,Heavy Halberdier VI:70657,Mounted Knight VI:5149,Swift Jaeger VI:5166,City Walls VI:6771'],
+28:[
+  'Mounted Knight VI:16233,Swift Jaeger VI:4721,Jungle Destroyer:804,Demonic Salamander:116,City Walls VI:9667'],
 29:[
-  'Heavy Arbalester VI:61084,Mounted Knight VI:13556,Heavy Knight VI:31348,Swift Jaeger VI:11479,Crystal Dragon:201,Warregal:124,Scarface:2261,Wyvern:58,Warden:55,City Walls VI:9579'],
+  'Heavy Arbalester VI:61084,Mounted Knight VI:13556,Heavy Knight VI:31348,Swift Jaeger VI:11479,Crystal Dragon:201,Warregal:124,Scarface:2261,Wyvern:58,Warden:55,City Walls VI:9579',
+  'Vulture VI:57804,Heavy Arbalester VI:74490,Swift Jaeger VI:9932,Pounder:10384,City Walls VI:12626',
+  'Swift Jaeger VI:9777,Crystal Dragon:260,Troll Rider:638,Warregal:142,Jago:180,Demonic Salamander:77,City Walls VI:9467',
+  'Battle Griffin VI:1261,Vulture VI:33394,Heavy Arbalester VI:127061,Mounted Knight VI:12338,Swift Jaeger VI:11414,Warregal:88,City Walls VI:12175',
+  'Heavy Arbalester VI:50556,Mounted Knight VI:11880,Heavy Knight VI:20542,Swift Jaeger VI:11443,Lion Rider VI:10202,Deadshot VI:18305,Troll Rider:157,Ruby Golem:151,Highlander:1507,City Walls VI:10644'],
 30:[],
 31:[
   'Swift Jaeger VII:13310,Wind Lord:375,Quicksand:3272,Warregal:213,Demonic Salamander:415,City Walls VII:13605',
@@ -215,9 +227,11 @@ const RENREP={      // 26.5.19 levels 19 - 30, 32 and 33: one battle report each
   'Heavy Halberdier VII:75791,Mounted Knight VII:27860,Swift Jaeger VII:9642,Lion Rider VII:14918,Deadshot VII:31755,Ancient Terror:222,Wyvern:70,Warden:110,City Walls VII:11464',
   'Battle Griffin VII:1300,Mounted Knight VII:13206,Heavy Knight VII:24567,Swift Jaeger VII:13328,Lion Rider VII:12707,Deadshot VII:25639,Pounder:4930,Eternal Cannoneer:141,Wyvern:54,Demonic Salamander:102,City Walls VII:12771'],
 32:[
-  'Swift Jaeger VII:13469,Lion Rider VII:79694,Scarface:4421,Jago:241,Warden:240,City Walls VII:16877'],
+  'Swift Jaeger VII:13469,Lion Rider VII:79694,Scarface:4421,Jago:241,Warden:240,City Walls VII:16877',
+  'Vulture VII:81305,Heavy Halberdier VII:40814,Swift Jaeger VII:18378,Deadshot VII:31526,Battle Elephant:210,Jago:254,Eternal Cannoneer:114,Warden:222,City Walls VII:17758'],
 33:[
-  'Heavy Halberdier VII:74045,Mounted Knight VII:22614,Swift Jaeger VII:21788,Black Dragon:259,Ancient Terror:277,Slavic Warrior:6032,Pounder:6922,Galloper:3708,Jago:714,City Walls VII:19674'],
+  'Heavy Halberdier VII:74045,Mounted Knight VII:22614,Swift Jaeger VII:21788,Black Dragon:259,Ancient Terror:277,Slavic Warrior:6032,Pounder:6922,Galloper:3708,Jago:714,City Walls VII:19674',
+  'Battle Griffin VII:2439,Mounted Knight VII:24095,Heavy Knight VII:47964,Swift Jaeger VII:18857,Destructive Colossus:299,Wind Lord:277,Quicksand:3964,Pounder:8955,Galloper:3906,Eternal Cannoneer:221,Demonic Salamander:199,City Walls VII:20665'],
 34:[
   'Heavy Halberdier VII:55234,Heavy Knight VII:103220,Swift Jaeger VII:21246,Destructive Colossus:329,Ancient Terror:330,Highlander:8940,Pounder:8841,Galloper:4282,Eternal Cannoneer:209,Warden:202,City Walls VII:25760',
   'Battle Griffin VII:2783,Swift Jaeger VII:26703,Deadshot VII:135583,Black Dragon:325,Wind Lord:535,Highlander:8907,Scarface:8389,Eternal Cannoneer:215,Wyvern:129,City Walls VII:31022',
@@ -352,7 +366,7 @@ const RENREP={      // 26.5.19 levels 19 - 30, 32 and 33: one battle report each
 45:[
   'Purifier II:1146964,Slavic Warrior:1078270,Pounder:879318,Grace:224215,Fortress Walls II:223945']};      // 26.5.18 level 45: no battle reports yet (the whole Leadership); 26.6.2 its first report (the user named Purifier II)
 // 26.2.7 the silver the attacker received in each report (the same order as RENREP; 0 = no silver in that report), from the battle reports
-const RENSIL={22:[826000,748000,341000,67700,0,2810000],24:[464000],26:[0],27:[860000,null],29:[13900000],32:[0],33:[3640000],31:[1250000,0,4170000,16300000,2420000,0,0,0,4690000,0,3890000],34:[4110000,0,5300000,11900000,8490000,92000,3340000,4270000,7530000,5520000,3410000],35:[16000000,8530000,2660000,16000000,13600000,11400000,6660000,5600000,4260000,9060000,13600000],36:[7560000,5040000,34400000,5320000,11200000,7560000,16200000,3360000,8960000,6720000,7560000],37:[5290000,17300000,7050000,17600000,14400000,42300000,2940000,16700000,15800000,14400000,5580000],38:[5240000,11400000,12300000,5550000,3390000,17500000,6170000,8330000,7100000,8330000],39:[55400000,12600000,12900000,5830000,16800000,19100000,15200000,10600000,18400000,3560000,7770000],40:[12700000,10900000,8150000,6380000,10900000,19800000,16600000,4960000,20900000,20200000,42500000],41:[21200000,10000000,17800000,12200000,20800000,13700000,18200000,11900000,7810000,18900000,16000000],42:[66800000,19500000,10100000,9380000,11300000,22200000,19100000,4290000,20300000,10500000,17900000],43:[57800000,11000000,6970000,21300000,7380000,22500000,17600000,8200000,20100000,5330000,11400000],44:[16800000,25800000,12000000,19300000,20600000,4300000,18500000,22800000,17200000,24100000,10700000],45:[12600000]};
+const RENSIL={22:[826000,748000,341000,67700,0,2810000],23:[1720000,137000,0,1830000,2200000,2160000],24:[464000],26:[0],27:[860000,114000,10300000],28:[38200],29:[13900000,0,480000,547000,359000],32:[0,1950000],33:[3640000,9290000],31:[1250000,0,4170000,16300000,2420000,0,0,0,4690000,0,3890000],34:[4110000,0,5300000,11900000,8490000,92000,3340000,4270000,7530000,5520000,3410000],35:[16000000,8530000,2660000,16000000,13600000,11400000,6660000,5600000,4260000,9060000,13600000],36:[7560000,5040000,34400000,5320000,11200000,7560000,16200000,3360000,8960000,6720000,7560000],37:[5290000,17300000,7050000,17600000,14400000,42300000,2940000,16700000,15800000,14400000,5580000],38:[5240000,11400000,12300000,5550000,3390000,17500000,6170000,8330000,7100000,8330000],39:[55400000,12600000,12900000,5830000,16800000,19100000,15200000,10600000,18400000,3560000,7770000],40:[12700000,10900000,8150000,6380000,10900000,19800000,16600000,4960000,20900000,20200000,42500000],41:[21200000,10000000,17800000,12200000,20800000,13700000,18200000,11900000,7810000,18900000,16000000],42:[66800000,19500000,10100000,9380000,11300000,22200000,19100000,4290000,20300000,10500000,17900000],43:[57800000,11000000,6970000,21300000,7380000,22500000,17600000,8200000,20100000,5330000,11400000],44:[16800000,25800000,12000000,19300000,20600000,4300000,18500000,22800000,17200000,24100000,10700000],45:[12600000]};
 // 24.15.0 the Renegades fortifications, from the game cards (Fortification, Engineer corps; Initiative 11): health and strength of one unit, the bonus against melee, ranged, mounted, flying
 // 25.3.2 enemy troops of the Renegades that the page has no card for (not our troops: never in the army lists): health and strength of one unit, the bonus against melee, ranged, mounted, flying, fortifications. From the game cards.
 const RENX={'Battle Elephant':{hp:840000,str:280000,cat:'Mounted',type:'Beast',vs:[0,7.52,0,0,5.47]}};      // monster VII, Dominance 41
@@ -1564,7 +1578,7 @@ function renOrder(P,names){
   const head=groups.slice(0,RENHEAD).flatMap(g=>rank(g));
   // 14.24: the buffer zone comes right behind the first 12: the next group in the order (S8 after G9, S9, G8; up to 4 stacks) and the engineers of a tier ABOVE the tier of that group (S8: E9; a G7 or S7 group: E8, E9).
   // Without any Guardsmen / Specialists behind the first 12 the engineers alone are the buffer. Everything else follows in the order it had (the block, random order inside), the monsters last.
-  const nx=groups[RENHEAD],tb=nx?nx[0].tier:0,bufU=nx?nx.slice(0,4):[],bufE=tb?eng.filter(e=>e.tier>tb):eng.slice();      // 26.5.31 the buffer zone is the next group only again (the user: 4 stacks, not 8 - G7 behind G9, G8, S8; S7 goes to the block), with the engineers of the tiers above it (26.5.20 - 26.5.30: the whole next tier, G7 AND S7)
+  const nb=groups.slice(RENHEAD,RENHEAD+2),tb=nb.length?nb[nb.length-1][0].tier:0,bufU=nb.flatMap(g=>g.slice(0,4)),bufE=tb?eng.filter(e=>e.tier>tb):eng.slice();      // 26.7.1 the buffer zone holds 8 soldier stacks again (the user): the next 2 groups (up to 4 stacks each: G7 and S7 behind G9, G8, S8; S8 and G7 behind G9, S9, G8), with the engineers of the tiers above the lower of them (26.5.31 - 26.7.0: the next group only)
   const seq=[];for(let t=9;t>=1;t--){seq.push(...eng.filter(e=>e.tier==t));['G','S'].forEach(c=>seq.push(...units(t,c)))}
   const rest=seq.filter(t=>!head.includes(t)&&!bufU.includes(t)&&!bufE.includes(t));
   const res=[...head,...bufE,...bufU,...rest,...ts.filter(t=>t.pool=='M').sort((a,b)=>b.tier-a.tier||cat(a,b))].map(t=>t.name);
