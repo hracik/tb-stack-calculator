@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.9.2';
+const APP_VERSION='26.9.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1594,14 +1594,13 @@ function renOrder(P,names){
   const tiers=[...new Set(army.map(t=>t.tier))].sort((a,b)=>b-a);
   const units=(tt,c)=>army.filter(t=>t.tier==tt&&t.cls==c).sort(cat);
   const groups=[];tiers.forEach(tt=>['G','S'].forEach(c=>{const g=units(tt,c);if(g.length)groups.push(g)}));      // G9, S9, G8, S8 ...
-  const head=groups.slice(0,RENHEAD).flatMap(g=>rank(g));
-  // 14.24: the buffer zone comes right behind the first 12: the next group in the order (S8 after G9, S9, G8; up to 4 stacks) and the engineers of a tier ABOVE the tier of that group (S8: E9; a G7 or S7 group: E8, E9).
-  // Without any Guardsmen / Specialists behind the first 12 the engineers alone are the buffer. Everything else follows in the order it had (the block, random order inside), the monsters last.
-  const nb=groups.slice(RENHEAD,RENHEAD+2),tb=nb.length?nb[nb.length-1][0].tier:0,bufU=nb.flatMap(g=>g.slice(0,4)),bufE=tb?eng.filter(e=>e.tier>tb):eng.slice();      // 26.7.1 the buffer zone holds 8 soldier stacks again (the user): the next 2 groups (up to 4 stacks each: G7 and S7 behind G9, G8, S8; S8 and G7 behind G9, S9, G8), with the engineers of the tiers above the lower of them (26.5.31 - 26.7.0: the next group only)
-  const seq=[];for(let t=9;t>=1;t--){seq.push(...eng.filter(e=>e.tier==t));['G','S'].forEach(c=>seq.push(...units(t,c)))}
-  const rest=seq.filter(t=>!head.includes(t)&&!bufU.includes(t)&&!bufE.includes(t));
-  const res=[...head,...bufE,...bufU,...rest,...ts.filter(t=>t.pool=='M').sort((a,b)=>b.tier-a.tier||cat(a,b))].map(t=>t.name);
-  res.head=new Set(head.map(t=>t.name));res.bufN=new Set([...bufE,...bufU].map(t=>t.name));      // the stacks that stand alone in front and the buffer zone: the Renegades grouping (MD.ren) reads them
+  // 26.9.3 the engineers are normal stacks in the order (the user): G, S, E inside every tier - E9 right behind S9, E8 before any 7s. The head: the order up to the 3rd G / S group (12 soldier stacks and the engineers between them); the buffer zone: on to the 5th G / S group (8 soldier stacks and the engineers between them); no G / S behind the head: all the engineers behind it. The rest is the block (random order inside), the monsters last.
+  const seqG=[];[...new Set([...army,...eng].map(t=>t.tier))].sort((a,b)=>b-a).forEach(tt=>['G','S','E'].forEach(c=>{const g=c=='E'?eng.filter(e=>e.tier==tt).sort(cat):units(tt,c);if(g.length)seqG.push({c,g})}));
+  const gsI=seqG.map((x,i)=>x.c!='E'?i:-1).filter(i=>i>=0),hEnd=gsI.length?gsI[Math.min(RENHEAD,gsI.length)-1]:-1,bEnd=gsI.length>RENHEAD?gsI[Math.min(RENHEAD+2,gsI.length)-1]:seqG.length-1;
+  const flat=(a,b)=>seqG.slice(a,b).flatMap(x=>x.c=='E'?x.g:rank(x.g));
+  const head=flat(0,hEnd+1),buf=flat(hEnd+1,bEnd+1),rest=seqG.slice(bEnd+1).flatMap(x=>x.g);
+  const res=[...head,...buf,...rest,...ts.filter(t=>t.pool=='M').sort((a,b)=>b.tier-a.tier||cat(a,b))].map(t=>t.name);
+  res.head=new Set(head.map(t=>t.name));res.bufN=new Set(buf.map(t=>t.name));      // the stacks that stand alone in front and the buffer zone: the Renegades grouping (MD.ren) reads them
   return res;
 }
 // CP kill (PvP, one flying enemy): a FIXED order, nothing is ranked by strength. All the engineers first (higher tier first), then the army tier by tier from the top,
@@ -1735,7 +1734,7 @@ function fitN(lim,u){                          // the most units (unit value u) 
   while(n>0&&tot(n,u)>lim)n--;
   return n;
 }
-function chainT(live){
+function chainT(live,noRef=null){      // 26.9.3 noRef: stacks that are no strength reference for the next (the engineers in the Renegades head: their strength is about half a soldier's)
   if(HO){                                   // CP kill: the stacks of a group may be equal; a group stays strictly below the smallest total of the group before; no strength rule
     let limH=Infinity,cur=null,gMin=Infinity;
     live.forEach(s=>{
@@ -1750,7 +1749,7 @@ function chainT(live){
   live.forEach(s=>{
     if(tot(s.n,s.hp)>=limH)s.n=fitN(limH-1,s.hp);                 // every stack stays below the one before it by at least one (no equal totals = no tie in the order)
     if(strRuled(s)&&tot(s.n,s.str)>=limT)s.n=fitN(limT-1,s.str);
-    if(s.n>0){limH=tot(s.n,s.hp);if(strRef(s))limT=tot(s.n,s.str)}
+    if(s.n>0){limH=tot(s.n,s.hp);if(strRef(s)&&!(noRef&&noRef(s)))limT=tot(s.n,s.str)}
   });
 }
 // balanced counts: every stack aims for X*w health, X limited by the budget, by a health cap and by a strength cap
@@ -2037,15 +2036,15 @@ function topUpRen(head,buf,rest,cap,engs=[],bOK=null){      // Renegades: the le
   if(!(left>0))return;
   const hs=head.filter(s=>s.n>0),bs=buf.filter(s=>s.n>0),rs=rest.filter(s=>s.n>0);
   if(!hs.length&&!bs.length&&!rs.length)return;
-  const eLive=engs.filter(s=>s.n>0),ePrev=s=>{const i=eLive.indexOf(s);return i>0?eLive[i-1]:null};      // 26.5.39 the engineers' total strength falls with the tier
+  const eng=x=>{const q=TRN[x.name];return !!q&&q.cls=='E'},eLive=engs.filter(s=>s.n>0),ePrev=s=>{const i=eLive.indexOf(s);return i>0?eLive[i-1]:null};      // 26.5.39 the engineers' total strength falls with the tier
   const ok=(s,k)=>{
     if(s.cost>left||!(s.hp>0))return false;
     {const pe=ePrev(s);if(pe&&tot(s.n+1,s.str)>=tot(pe.n,pe.str))return false}
-    const l16=hs.length?hs[hs.length-1]:null;
-    if(k=='h'){const p=s.i16>0?hs[s.i16-1]:null;return !p||(tot(s.n+1,s.hp)<tot(p.n,p.hp)&&tot(s.n+1,s.str)<tot(p.n,p.str))}
-    if(k=='b')return (!l16||(tot(s.n+1,s.hp)<tot(l16.n,l16.hp)&&tot(s.n+1,s.str)<tot(l16.n,l16.str)))&&(!bOK||bOK(s));      // 26.7.3 bOK: the buffer stays less deadly than the head
+    const l16=hs.length?hs[hs.length-1]:null,sR=i=>{for(let j=i-1;j>=0;j--)if(!eng(hs[j]))return hs[j];return null},l16s=sR(hs.length);      // 26.9.3 the strength reference: the last soldier stack before (an engineer is none)
+    if(k=='h'){const p=s.i16>0?hs[s.i16-1]:null,ps=sR(s.i16);return !p||(tot(s.n+1,s.hp)<tot(p.n,p.hp)&&(!ps||tot(s.n+1,s.str)<tot(ps.n,ps.str)))}
+    if(k=='b')return (!l16||(tot(s.n+1,s.hp)<tot(l16.n,l16.hp)&&(!l16s||tot(s.n+1,s.str)<tot(l16s.n,l16s.str))))&&(!bOK||bOK(s));      // 26.7.3 bOK: the buffer stays less deadly than the head
     if(LO===null)LO=bs.length?Math.min(...bs.map(x=>tot(x.n,x.hp))):l16?tot(l16.n,l16.hp):Infinity;      // the block: below the smallest stack of the buffer zone (below the last ordered stack when there is none) in health; 26.9.1 once a step
-    return tot(s.n+1,s.hp)<LO&&(!l16||tot(s.n+1,s.str)<tot(l16.n,l16.str))};
+    return tot(s.n+1,s.hp)<LO&&(!l16s||tot(s.n+1,s.str)<tot(l16s.n,l16s.str))};
   let LO=null;
   hs.forEach((s,k)=>s.i16=k);
   for(let g=0;g<500000;g++){
@@ -2062,18 +2061,24 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
   const head=A.filter(s=>s.grp!='REST'&&!s.buf),buf=A.filter(s=>s.buf),rest=A.filter(s=>s.grp=='REST');
   weights(A,true,d);
   const inv=A.reduce((q,x)=>q+x.w*x.cost/x.hp,0),X0=inv&&P.capA>0?P.capA/inv:0;
-  const l16=()=>{const h=head.filter(s=>s.n>0);return h.length?h[h.length-1]:null};
-  const H16=()=>{const l=l16();return l?tot(l.n,l.hp):Infinity},S16=()=>{const l=l16();return l?tot(l.n,l.str):Infinity};      // the health and the strength of the last of the ordered head (the buffer zone is no reference for the strength of the block)
+  const isE=s=>{const q=TRN[s.name];return !!q&&q.cls=='E'},l16=()=>{const h=head.filter(s=>s.n>0);return h.length?h[h.length-1]:null},l16s=()=>{const h=head.filter(s=>s.n>0&&!isE(s));return h.length?h[h.length-1]:null};      // 26.9.3 l16s: the last soldier stack of the head (the strength reference)
+  const H16=()=>{const l=l16();return l?tot(l.n,l.hp):Infinity},S16=()=>{const l=l16s();return l?tot(l.n,l.str):Infinity};      // the health and the strength of the last of the ordered head (the buffer zone is no reference for the strength of the block)
   const lowBuf=()=>{const b=buf.filter(s=>s.n>0);return b.length?Math.min(...b.map(s=>tot(s.n,s.hp))):H16()};      // the level the block stays below: the smallest stack of the buffer zone (the last of the 16 when there is no buffer)
   const spx=s=>{const q=TRN[s.name];return q&&P.pvp&&q.cls=='S'&&q.cat!='Scout'?2:1},DK=new Map(),dkf=s=>{let v=DK.get(s.name);if(v===undefined){const q=TRN[s.name];v=q?spx(s)*(1+((q.vt||{}).Human||0)/mults(q,P)[1]):1;DK.set(s.name,v)}return v};      // 26.7.3 how deadly a stack is to a Renegade (Human) that cannot kill anything: units x strength x the Specialists' x2 x its bonus against Humans (the battle rules' tie)
-  const hdl=b=>{let m=Infinity;const k=spx(b);for(const h of head)if(h.n>0&&spx(h)==k){const v=tot(h.n,h.str)*dkf(h);if(v<m)m=v}return m},capD=b=>{const m=hdl(b);if(isFinite(m)&&b.n>0&&tot(b.n,b.str)*dkf(b)>=m)b.n=Math.max(0,Math.ceil(m/dkf(b)/b.str)-1)};      // 26.7.3 the buffer zone stays less deadly than the head (the user): a buffer stack below the least deadly head stack of its kind (Specialists / the others), so a Renegade that cannot kill (Panoptic) wounds the head, not the buffer
+  const hdl=b=>{let m=Infinity;const k=spx(b);for(const h of head)if(h.n>0&&spx(h)==k&&!isE(h)){const v=tot(h.n,h.str)*dkf(h);if(v<m)m=v}return m},capD=b=>{const m=hdl(b);if(isFinite(m)&&b.n>0&&tot(b.n,b.str)*dkf(b)>=m)b.n=Math.max(0,Math.ceil(m/dkf(b)/b.str)-1)};      // 26.7.3 the buffer zone stays less deadly than the head (the user): a buffer stack below the least deadly head stack of its kind (Specialists / the others), so a Renegade that cannot kill (Panoptic) wounds the head, not the buffer
+  const chainD=()=>{      // 26.9.3 the deadliness falls along the order for the Specialists (x2: a Renegade that cannot kill anything, Panoptic, hits the deadliest; the user: the S8 / S9 take that hit): every block stack of a tier stays below the least deadly Specialists stack of the buffer zone (the head when there is none) and of every higher tier of the block
+    const isS=s=>spx(s)==2&&TRN[s.name]&&TRN[s.name].cls=='S',dl=s=>tot(s.n,s.str)*dkf(s),mn=L=>{let m=Infinity;L.forEach(s=>{if(s.n>0&&isS(s)){const v=dl(s);if(v<m)m=v}});return m};
+    let ref=mn(buf);if(!isFinite(ref))ref=mn(head);if(!isFinite(ref))return;
+    const tiers=[...new Set(rest.filter(s=>s.n>0&&isS(s)).map(s=>TRN[s.name].tier))].sort((a,b)=>b-a);
+    for(const t of tiers){const L=rest.filter(s=>s.n>0&&isS(s)&&TRN[s.name].tier==t);L.forEach(s=>{if(dl(s)>=ref)s.n=Math.max(0,Math.ceil(ref/dkf(s)/s.str)-1)});const m=mn(L);if(isFinite(m))ref=Math.min(ref,m)}};
   const engs=A.filter(s=>{const q=TRN[s.name];return q&&q.cls=='E'}).sort((x,y)=>TRN[y.name].tier-TRN[x.name].tier),engChain=()=>{let pv=null;engs.forEach(s=>{if(!(s.n>0))return;if(pv&&tot(s.n,s.str)>=tot(pv.n,pv.str))s.n=fitN(tot(pv.n,pv.str)-1,s.str);if(s.n>0)pv=s})};      // 26.5.39 the engineers of the Leadership: the total strength falls with the tier (E9, E8 ... E1), at least one unit step, so they strike the walls in that order (the user: no gain, no loss, more practical)
   const run=x=>{
-    A.forEach(s=>{s.n=Math.floor(x*s.w/s.hp)});chainT(head);
+    A.forEach(s=>{s.n=Math.floor(x*s.w/s.hp)});chainT(head,isE);
     const H=H16(),S=S16();
     if(isFinite(H))buf.forEach(s=>{if(tot(s.n,s.hp)>=H)s.n=fitN(H-1,s.hp);if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str);capD(s)});
     chain(rest,true,lowBuf()-1);
     if(isFinite(S))rest.forEach(s=>{if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str)});
+    chainD();
     engChain();
     return usedOf(A)};
   let lv0=null;
@@ -2092,6 +2097,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     run(lo);
   }else A.forEach(s=>s.n=0);
   if(!(P.renH>0)){const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]})}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
+  chainD();      // 26.9.3 again after the leftover (it may lift a block stack)
   // the monsters are in the block: the same health level as the rest of the Leadership (no step, no extra gap; below the buffer zone when there is no rest of the Leadership), their strength below the last of the first 16;
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
@@ -3067,10 +3073,10 @@ function allocMerc0(P,ld,so,X){
   let H=Infinity,T=Infinity;
   L.forEach(s=>{H=tot(s.n,s.hp);if(strRef(s))T=tot(s.n,s.str)});   // the last Leadership / Dominance stack: the chain goes on from its health and total strength
   if(P.ren){      // 14.14, 14.16 Renegades: the mercenaries are in the block with the rest of the Leadership and the monsters: the same health level, no step between them. Below the buffer zone in health, below the last of the first 16 in strength
-    const hd=L.filter(s=>s.p=='A'&&s.grp&&s.grp!='REST'&&!s.buf),bf=L.filter(s=>s.p=='A'&&s.buf),rs=L.filter(s=>s.p=='A'&&s.grp=='REST'),l16=hd.length?hd[hd.length-1]:null;
+    const hd=L.filter(s=>s.p=='A'&&s.grp&&s.grp!='REST'&&!s.buf),bf=L.filter(s=>s.p=='A'&&s.buf),rs=L.filter(s=>s.p=='A'&&s.grp=='REST'),l16=hd.length?hd[hd.length-1]:null,hdS=hd.filter(s=>!(TRN[s.name]&&TRN[s.name].cls=='E')),l16s=hdS.length?hdS[hdS.length-1]:null;
     const lowBuf=bf.length?Math.min(...bf.map(s=>tot(s.n,s.hp))):l16?tot(l16.n,l16.hp):Infinity;
     if(isFinite(lowBuf))H=lowBuf;else if(rs.length)H=Math.min(...rs.map(s=>tot(s.n,s.hp)))+1;      // sizeChain keeps a stack at most (H-1): 24.13.1 just below the smallest stack of the buffer zone (the last of the head when there is no buffer), no longer the smallest rest-of-Leadership stack
-    if(l16)T=tot(l16.n,l16.str);
+    if(l16s)T=tot(l16s.n,l16s.str);      // 26.9.3 the last soldier stack of the head
   }
   if(P.cp&&L.length){const lg=L[L.length-1].grp;if(lg)H=Math.min(...L.filter(s=>s.grp===lg).map(s=>tot(s.n,s.hp)))}      // CP kill: the mercenaries stay below the SMALLEST stack of the last group
   const by={};all.forEach(s=>by[s.name]=s);
