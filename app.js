@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.7.4';
+const APP_VERSION='26.7.5';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -3912,10 +3912,9 @@ async function tierHintRen(gen,body){
     const r={sel:O,lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won};det.set(k,r);return r};
   const better=(a,b)=>a.won&&(!b.won||a.avg<b.avg*(1-HGAIN));
   let cur=sel0.slice(),best=await ev(cur);if(!best)return;const base=best;
-  for(let pass=0;pass<6;pass++){let changed=false;      // 26.5.27 first better move wins, passes until nothing changes: per type, every range of tiers from the top down (top..t), then every tier switched on or off (never the top one)
+  for(let pass=0;pass<6;pass++){let changed=false;      // 26.5.27 first better move wins, passes until nothing changes: per type, every range of tiers from the top down (top..t); 26.7.5 no single tier switched on or off any more (the user): the tiers of a type stay one unbroken range, a tier is dropped only from the bottom (never G3 off with G2 on)
     for(const c of types){const top=Math.max(...cur.filter(x=>x[0]==c).map(x=>+x.slice(1))),lo0=c=='M'?3:1,rest=()=>cur.filter(x=>x[0]!=c),mine=()=>cur.filter(x=>x[0]==c),have=t=>!!$('s'+c+t);
       const moves=[];for(let t=top;t>=lo0;t--){const r=[];for(let u=top;u>=t;u--)if(have(u))r.push(c+u);moves.push(r)}
-      for(let t=top-1;t>=lo0;t--){if(!have(t))continue;const m=mine();moves.push(m.includes(c+t)?m.filter(x=>x!=c+t):[...m,c+t])}
       for(const mv of moves){if(!mv.length)continue;const cand=[...rest(),...mv];if(kk(cand)==kk(cur))continue;const r=await ev(cand);if(!r)return;if(better(r,best)){cur=cand;best=r;changed=true}}}
     if(!changed)break}
   if(gen!==HINTGEN)return;
