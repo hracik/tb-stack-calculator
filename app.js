@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.9.6';
+const APP_VERSION='26.9.7';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1598,17 +1598,15 @@ function renOrder(P,names){
   const groups=[];tiers.forEach(tt=>['G','S'].forEach(c=>{const g=units(tt,c);if(g.length)groups.push(g)}));      // G9, S9, G8, S8 ...
   // 26.9.3 the engineers are normal stacks in the order (the user): G, S, E inside every tier - E9 right behind S9, E8 before any 7s. The head: the order up to the 3rd G / S group (12 soldier stacks and the engineers between them); the buffer zone: on to the 5th G / S group (8 soldier stacks and the engineers between them); no G / S behind the head: all the engineers behind it. The rest is the block (random order inside), the monsters last.
   const seqG=[];[...new Set([...army,...eng].map(t=>t.tier))].sort((a,b)=>b-a).forEach(tt=>['G','S','E'].forEach(c=>{const g=c=='E'?eng.filter(e=>e.tier==tt).sort(cat):units(tt,c);if(g.length)seqG.push({c,g})}));
-  const gsI=seqG.map((x,i)=>x.c!='E'?i:-1).filter(i=>i>=0);let hEnd=gsI.length?gsI[Math.min(RENHEAD,gsI.length)-1]:-1;
-  while(hEnd>=0&&seqG[hEnd+1]&&seqG[hEnd+1].c=='E'&&seqG[hEnd+1].g[0].tier==seqG[hEnd].g[0].tier)hEnd++;      // 26.9.6 the engineers of the head's last tier stay with it (G9, G8, S8, E8)
-  const flat=(a,b)=>seqG.slice(a,b).flatMap(x=>x.c=='E'?x.g:rank(x.g));
-  // 26.9.6 the buffer zone (the user): the next S group behind the head and the engineers of its tier (behind G9, S9, G8: S8, E8 - G7 goes to the block; behind G9, G8, S8: S7, E7); fewer than 4 soldier stacks (S4 and lower: Swordsman only): the G group of its tier joins (G4 + S4), or the next G group when that one is in the head. No S behind the head: the next G group and its engineers; no G / S behind the head: all the engineers behind it.
-  const inB=new Set(),bIdx=[];{const af=[];for(let i=hEnd+1;i<seqG.length;i++)af.push(i);
-    const si=af.find(i=>seqG[i].c=='S'),gi=af.find(i=>seqG[i].c=='G');
-    if(si==null&&gi==null)af.forEach(i=>bIdx.push(i));
-    else{const k=si!=null?si:gi,t=seqG[k].g[0].tier;bIdx.push(k);af.forEach(i=>{if(seqG[i].c=='E'&&seqG[i].g[0].tier==t)bIdx.push(i)});
-      let n=seqG[k].g.length;if(si!=null&&n<4){const sg=af.find(i=>seqG[i].c=='G'&&seqG[i].g[0].tier==t);const fill=sg!=null?[sg]:af.filter(i=>seqG[i].c=='G'&&i>k);for(const i of fill){if(n>=4)break;bIdx.push(i);n+=seqG[i].g.length}}}
-    bIdx.sort((a,b)=>a-b)}
-  const head=flat(0,hEnd+1),buf=bIdx.flatMap(i=>seqG[i].c=='E'?seqG[i].g:rank(seqG[i].g)),rest=seqG.filter((x,i)=>i>hEnd&&!bIdx.includes(i)).flatMap(x=>x.g);
+  // 26.9.6 the zones (the user): the head = the first 3 G / S groups; the buffer zone = the next S group (no S behind the head: the next G group); an S group of fewer than 4 stacks (S4 and lower: Swordsman only) takes the G group of its tier (S4 + G4), or the next G group when that one is in the head.
+  // 26.9.7 an engineer of tier t stands in the head only when the head holds a lower tier than t (E9 with G8), else in the buffer zone when it holds a lower tier (E8 with S7), else in the block; no G / S behind the head: all the engineers that are not in the head are the buffer.
+  const gsI=seqG.map((x,i)=>x.c!='E'?i:-1).filter(i=>i>=0),hG=gsI.slice(0,RENHEAD),af=gsI.slice(RENHEAD),bG=[];
+  if(af.length){const si=af.find(i=>seqG[i].c=='S'),k=si!=null?si:af[0],t=seqG[k].g[0].tier;bG.push(k);
+    let n=seqG[k].g.length;if(seqG[k].c=='S'&&n<4){const sg=af.find(i=>seqG[i].c=='G'&&seqG[i].g[0].tier==t);const fill=sg!=null?[sg]:af.filter(i=>seqG[i].c=='G'&&i>k);for(const i of fill){if(n>=4)break;bG.push(i);n+=seqG[i].g.length}}}
+  const minT=I=>I.length?Math.min(...I.map(i=>seqG[i].g[0].tier)):Infinity,hT=minT(hG),bT=minT(bG),hI=new Set(hG),bI=new Set(bG);
+  seqG.forEach((x,i)=>{if(x.c!='E')return;const t=x.g[0].tier;if(hT<t)hI.add(i);else if(bG.length?bT<t:true)bI.add(i)});
+  const zone=I=>seqG.map((x,i)=>I.has(i)?(x.c=='E'?x.g:rank(x.g)):[]).flat();
+  const head=zone(hI),buf=zone(bI),rest=seqG.filter((x,i)=>!hI.has(i)&&!bI.has(i)).flatMap(x=>x.g);
   const res=[...head,...buf,...rest,...ts.filter(t=>t.pool=='M').sort((a,b)=>b.tier-a.tier||cat(a,b))].map(t=>t.name);
   res.head=new Set(head.map(t=>t.name));res.bufN=new Set(buf.map(t=>t.name));      // the stacks that stand alone in front and the buffer zone: the Renegades grouping (MD.ren) reads them
   return res;
