@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.9.1';
+const APP_VERSION='26.9.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -424,9 +424,16 @@ const renWallVic=ls=>{const a=ls.filter(s=>s.n>0);return a.reduce((b,s)=>!b||s.n
 const renOkN=(l,a)=>(RENREP[l]||[]).filter(r=>renHP(r)<=renLoZ(!renWallUnk(r)&&renWallHP(r)<=a.eng0?a.sc:a.s2,r)).length;      // 26.5.29 each scenario with its own bad luck (renZ)      // 26.5.28 how many scenarios that is (the Tier check shows it)
 const renOk=(l,a)=>renOkN(l,a)==(RENREP[l]||[]).length;      // 26.5.7 every scenario on its own: a scenario whose wall may stand (the engineers' 95 % low end falls short of it) is beaten by the army without our biggest stack (the wall kills it), the others by the whole army - 99 % bad luck      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
 const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).length;      // in how many scenarios the walls fall with the damage d
+const renQ=(P,c)=>c==null?{...P}:typeof c=='object'?{...P,capA:c.c,renH:c.h}:{...P,capA:c};      // 26.9.2 the army to use: a Leadership (just enough) or the level of the head (the lowest tiers give way)
 function renFit(P,O,l,tol=0.0005){      // the Leadership to use (tol: how close the search gets, a share of the Leadership; 26.5.27 the Tier check uses 0.3 %), or null: the whole Leadership (the level is not beaten even with all of it, or nothing to cut)
   if(!(P.capA>0)||!RENREP[l]||!RENREP[l].length)return null;      // 26.5.13 only the troops decide (the user): every scenario beaten with 99 % bad luck; a scenario whose walls may stand (the engineers' 95 % low end falls short of them) without the stack the walls kill; the walls no longer pull the Leadership up
-  const full=renArmy(P,solveM(P,O));if(!renOk(l,full))return null;
+  const fr=solveM(P,O),full=renArmy(P,fr);
+  if(!renOk(l,full)){      // 26.9.2 even the whole Leadership spread over every ticked tier falls short: the head gets bigger and the lowest tiers give way (partial), the smallest such level that beats every city; none: the whole Leadership
+    const h0=Math.max(...fr.A.map(s=>tot(s.n,s.hp)),1),atH=h=>{const Q={...P,renH:h};return renOk(l,renArmy(Q,solveM(Q,O)))};
+    let lo=h0,hi=h0*1.25,k=0;while(k<10&&!atH(hi)){lo=hi;hi*=1.25;k++}
+    if(!atH(hi))return null;
+    for(let i=0;i<16&&hi-lo>hi*Math.max(tol,0.0005);i++){const m=(lo+hi)/2;if(atH(m))hi=m;else lo=m}
+    return{c:P.capA,h:hi}}
   const at=c=>{const Q={...P,capA:c};return renOk(l,renArmy(Q,solveM(Q,O)))};
   let hi=P.capA,lo=0,g=Math.round(P.capA*Math.min(1,Math.max(...RENREP[l].map(r=>renHP(r)/Math.max(renLoZ(full.sc,r),1)))));      // 26.5.29 the first guess: the scenario that needs the most, each with its own bad luck      // the damage grows about as the Leadership: a first guess, then a bracket of 3 % around it
   if(g<P.capA){if(at(g)){hi=g;const g2=Math.round(g*0.97);if(at(g2))hi=g2;else lo=g2}else{lo=g;const g2=Math.min(P.capA,Math.round(g*1.03));if(g2<P.capA&&at(g2))hi=g2;else lo=Math.max(lo,g2==P.capA?g:g2)}}
@@ -2069,17 +2076,26 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     if(isFinite(S))rest.forEach(s=>{if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str)});
     engChain();
     return usedOf(A)};
-  if(X0>0){      // the highest level the rules and the budget allow (the cuts of the strength rule free Leadership; the level goes up until it is used)
+  let lv0=null;
+  const cutRen=()=>{      // 26.9.2 the level P.renH does not fit the Leadership: the lowest tiers give way (the user: strong enough army with the best troops; the lower tiers make the stacks smaller, partial stacks too) - tier by tier from the lowest, all soldier stacks of a tier cut by the same share (a partial tier), the engineers stay
+    let ex=usedOf(A)-P.capA;if(!(ex>0))return;
+    const sol=s=>{const q=TRN[s.name];return q&&q.cls!='E'};
+    const tiers=[...new Set(rest.filter(s=>s.n>0&&sol(s)).map(s=>TRN[s.name].tier))].sort((a,b)=>a-b);
+    for(const t of tiers){if(!(ex>0))break;const L=rest.filter(s=>s.n>0&&sol(s)&&TRN[s.name].tier==t),Lt=L.reduce((q,s)=>q+s.n*s.cost,0);
+      if(Lt<=ex){L.forEach(s=>{s.n=0});ex-=Lt}else{const f=1-ex/Lt;L.forEach(s=>{s.n=Math.floor(s.n*f)});ex=usedOf(A)-P.capA}}
+    for(const L of [buf.filter(sol),head])for(let i=L.length-1;i>=0&&ex>0;i--){const s=L[i];if(!(s.n>0))continue;const k=Math.min(s.n,Math.ceil(ex/s.cost));s.n-=k;ex-=k*s.cost}};      // still over (a level far too high): the buffer zone, then the head, from the back
+  if(X0>0&&P.renH>0){run(P.renH);{const r=rest.filter(s=>s.n>0);lv0=r.length?Math.min(...r.map(s=>tot(s.n,s.hp))):lowBuf()-1}cutRen()}
+  else if(X0>0){      // the highest level the rules and the budget allow (the cuts of the strength rule free Leadership; the level goes up until it is used)
     let lo=X0,hi=X0*1.1;
     for(let k=0;k<14&&run(hi)<=P.capA;k++){lo=hi;hi*=1.5}
     if(run(hi)<=P.capA)lo=hi;else for(let k=0;k<45;k++){const mid=(lo+hi)/2;if(run(mid)<=P.capA)lo=mid;else hi=mid}
     run(lo);
   }else A.forEach(s=>s.n=0);
-  {const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]})}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
+  if(!(P.renH>0)){const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]})}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
   // the monsters are in the block: the same health level as the rest of the Leadership (no step, no extra gap; below the buffer zone when there is no rest of the Leadership), their strength below the last of the first 16;
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
-  const level=restA.length?Math.min(...restA.map(s=>tot(s.n,s.hp))):lowBuf()-1,capS=S16();
+  const level=lv0!=null?lv0:restA.length?Math.min(...restA.map(s=>tot(s.n,s.hp))):lowBuf()-1,capS=S16();      // 26.9.2 the cut mode: the level before the lowest tiers gave way
   allocMonsters(P,Mo,[],true,{d:0,capHP:level,capSP:isFinite(capS)?capS-1:Infinity});
   return{A,Mo};
 }
@@ -3197,7 +3213,7 @@ function calcRun0(){
   if(!RENEGADES()&&$('mode').value=='ren'){$('mode').value='max';SO=[]}      // Renegades is off: a tab saved in it falls back to Max damage
   {const rb=document.querySelector('.cm[data-m=ren]');if(rb){rb.disabled=!RENEGADES()}}
   const P=getP();let RENCUT=null;
-  if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'',c=l&&RENREP[l]&&RENREP[l].length?renFit(P,O,l):null;if(c!=null){RENCUT={l,cap:P.capA,use:c,full:renArmy(P,solveM(P,O))};P.capA=c;P.capA0=RENCUT.cap}}      // 26.5.26 just enough only again (the user)      // 26.3.0 a Renegades level chosen: the stacks use just enough Leadership
+  if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'',c=l&&RENREP[l]&&RENREP[l].length?renFit(P,O,l):null;if(c!=null){const ct=typeof c=='object';RENCUT={l,cap:P.capA,use:ct?P.capA:c,full:renArmy(P,solveM(P,O))};if(ct)P.renH=c.h;else P.capA=c;P.capA0=RENCUT.cap}}      // 26.5.26 just enough only again (the user)      // 26.3.0 a Renegades level chosen: the stacks use just enough Leadership
   const {st,A,Mo,U}=solveM(P,O);
   const fx0=P.mon?theoFix(P):null,fx=fx0&&!fx0.res.none?fx0:null;if(fx0)theoApply(fx0,st,U);      // 21.6.2 One v. One: the stacks the simulator found go into the Result. fx0.res.none (Attack monsters, 23.2.32): no army can be built - the Result stays, with 0 units everywhere, so a troop that was turned off can be turned on again
   SO=st.so;
@@ -3918,7 +3934,7 @@ async function tierHintRen(gen,body){
   const types=['G','S','E','M'].filter(c=>sel0.some(x=>x[0]==c)&&(c=='M'?P.capM>0:P.capA>0));if(!types.length){body.innerHTML='<p>Nothing to check: tick some tiers and enter Leadership first.</p>';return}
   const kk=a=>[...a].sort((x,y)=>key(x)-key(y)).join(','),det=new Map();let n=0,LY=0;
   const ev=async sel=>{const k=kk(sel);if(det.has(k))return det.get(k);n++;if(performance.now()-LY>40){body.innerHTML=`<p data-w=1>Checking the tiers... calculation ${n}</p>`;await new Promise(r=>setTimeout(r,0));LY=performance.now();if(gen!==HINTGEN)return null}
-    const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q={...P,capA:c!=null?c:P.capA},res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
+    const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q=renQ(P,c),res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
     let sum=0,won=c!=null||renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityRun(D,i,true,null,{quiet:true});sum+=r.gold;lo=Math.min(lo,r.gold);hi=Math.max(hi,r.gold);if(!r.won)won=false});      // won: the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
     const r={sel:O,lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won};det.set(k,r);return r};
   const better=(a,b)=>a.won&&(!b.won||a.avg<b.avg*(1-HGAIN));
@@ -3929,7 +3945,7 @@ async function tierHintRen(gen,body){
       for(const mv of moves){if(!mv.length)continue;const cand=[...rest(),...mv];if(kk(cand)==kk(cur))continue;const r=await ev(cand);if(!r)return;if(better(r,best)){cur=cand;best=r;changed=true}}}
     if(!changed)break}
   if(gen!==HINTGEN)return;
-  const fin=async sel=>{const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q={...P,capA:c!=null?c:P.capA},res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
+  const fin=async sel=>{const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q=renQ(P,c),res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
     const tr=renOkN(l,renArmy(Q,res));let sum=0,won=tr==RENREP[l].length,lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityRun(D,i,true,null,{quiet:true});sum+=r.gold;lo=Math.min(lo,r.gold);hi=Math.max(hi,r.gold);if(!r.won)won=false});return{lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won,tr}};      // the shown numbers: the same as the page (renFit to 0.05 %)
   const add=cur.filter(x=>!sel0.includes(x)),rem=sel0.filter(x=>!cur.includes(x)),ls=a=>a.sort((x,y)=>key(x)-key(y)).join(', '),kg=x=>x>=1e6?(x/1e6).toPrecision(3)+'M':x>=1e3?(x/1e3).toPrecision(3)+'K':String(Math.round(x)),fl=x=>Math.round(x).toLocaleString('en-US');
   const b0=await fin(sel0),b1=add.length||rem.length?await fin(cur):b0;if(gen!==HINTGEN)return;
