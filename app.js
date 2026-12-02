@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.9.4';
+const APP_VERSION='26.9.5';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -3497,7 +3497,7 @@ function monScore(P,names,Es,cnt,ug){ug=ug||1;const E=Es[0],nm=names.length,L=[]
   let t=0;for(const f of['A','B']){const r=battle(L,E,null,{first:f,mon:true,expect:true}),md=L.some((x,i)=>TRN[x.name].pool=='M'&&r.lostBy[i]>0);
     t+=(r.win>0?r.lostG+(f=='A'?6*ug*(r.rd-1)+(r.rd>1?1e12:0):0):1e6*ug+1e12)+(md?1e15:0)}
   return t/2+(0.6*ns+4e-5*mu)*ug}
-// THE RECIPE of the Attack monsters (learned from a real report of the Elven Citadel, 41 units lost when we strike first and 89 when the enemy does, and from the Citadel Calculator of Game01Master, tb-citadel-calculator; the battle engine above plays that report strike by strike). The enemy is read ONCE (monRead): who strikes when and which of its stacks can still be stopped before they strike. Your bonuses only decide the unit counts - divisions, no search:
+// THE RECIPE of the Attack monsters (learned from a real report of the Elven Citadel, 41 units lost when we strike first and 89 when the enemy does; the battle engine above plays that report strike by strike). The enemy is read ONCE (monRead): who strikes when and which of its stacks can still be stopped before they strike. Your bonuses only decide the unit counts - divisions, no search:
 //  1. the engineers kill the wall: the wall health / the damage of one unit, + 2
 //  2. the first striker, the biggest stack of the Leadership, kills the enemy stack that hits hardest before it strikes, and takes the hits that cannot be stopped (the enemy hits where it does the most damage, on a tie the deadliest stack: the one with the most strength)
 //  3. one small stack for every other enemy stack that can still be stopped before it strikes: the troop with the most damage per unit against it, with as many units as still send the strike to THAT stack (a strike goes where it does the most damage, no more than the target has left: one unit more and it goes to a bigger stack)
