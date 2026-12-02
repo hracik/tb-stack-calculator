@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.9.0';
+const APP_VERSION='26.9.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2037,11 +2037,12 @@ function topUpRen(head,buf,rest,cap,engs=[],bOK=null){      // Renegades: the le
     const l16=hs.length?hs[hs.length-1]:null;
     if(k=='h'){const p=s.i16>0?hs[s.i16-1]:null;return !p||(tot(s.n+1,s.hp)<tot(p.n,p.hp)&&tot(s.n+1,s.str)<tot(p.n,p.str))}
     if(k=='b')return (!l16||(tot(s.n+1,s.hp)<tot(l16.n,l16.hp)&&tot(s.n+1,s.str)<tot(l16.n,l16.str)))&&(!bOK||bOK(s));      // 26.7.3 bOK: the buffer stays less deadly than the head
-    const lo=bs.length?Math.min(...bs.map(x=>tot(x.n,x.hp))):l16?tot(l16.n,l16.hp):Infinity;      // the block: below the smallest stack of the buffer zone (below the last ordered stack when there is none) in health
-    return tot(s.n+1,s.hp)<lo&&(!l16||tot(s.n+1,s.str)<tot(l16.n,l16.str))};
+    if(LO===null)LO=bs.length?Math.min(...bs.map(x=>tot(x.n,x.hp))):l16?tot(l16.n,l16.hp):Infinity;      // the block: below the smallest stack of the buffer zone (below the last ordered stack when there is none) in health; 26.9.1 once a step
+    return tot(s.n+1,s.hp)<LO&&(!l16||tot(s.n+1,s.str)<tot(l16.n,l16.str))};
+  let LO=null;
   hs.forEach((s,k)=>s.i16=k);
   for(let g=0;g<500000;g++){
-    let b=null,br=Infinity;
+    let b=null,br=Infinity;LO=null;
     hs.forEach(s=>{const r=s.n*s.hp;if(r<br&&ok(s,'h')){br=r;b=s}});
     bs.forEach(s=>{const r=s.n*s.hp;if(r<br&&ok(s,'b')){br=r;b=s}});
     rs.forEach(s=>{const r=s.n*s.hp;if(r<br&&ok(s,'r')){br=r;b=s}});
@@ -2074,7 +2075,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     if(run(hi)<=P.capA)lo=hi;else for(let k=0;k<45;k++){const mid=(lo+hi)/2;if(run(mid)<=P.capA)lo=mid;else hi=mid}
     run(lo);
   }else A.forEach(s=>s.n=0);
-  {const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s);if(HD[k]===undefined)HD[k]=hdl(s);return tot(s.n+1,s.str)*dkf(s)<HD[k]})}      // the head's least deadly stack as it was before the leftover (the head only grows: on the safe side)
+  {const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]})}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
   // the monsters are in the block: the same health level as the rest of the Leadership (no step, no extra gap; below the buffer zone when there is no rest of the Leadership), their strength below the last of the first 16;
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
