@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.10.3';
+const APP_VERSION='26.10.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -3965,7 +3965,7 @@ async function tierHintRen(gen,body){
   const kk=a=>[...a].sort((x,y)=>key(x)-key(y)).join(','),det=new Map();let n=0,LY=0;
   const ev=async sel=>{const k=kk(sel);if(det.has(k))return det.get(k);n++;if(performance.now()-LY>40){body.innerHTML=`<p data-w=1>Checking the tiers... calculation ${n}</p>`;await new Promise(r=>setTimeout(r,0));LY=performance.now();if(gen!==HINTGEN)return null}
     const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q=renQ(P,c),res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
-    let sum=0,won=renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;      // 26.10.2 renFit may give an army that does not beat every cityRENREP[l].forEach((_,i)=>{const r=renCityGP(D,i);sum+=r.avg;lo=Math.min(lo,r.lo);hi=Math.max(hi,r.hi);if(!r.won)won=false});      // won: the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
+    let sum=0,won=renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityGP(D,i);sum+=r.avg;lo=Math.min(lo,r.lo);hi=Math.max(hi,r.hi);if(!r.won)won=false});      // 26.10.2 renFit may give an army that does not beat every city (26.10.4: this comment had swallowed the cities' loop, so every choice scored 0 and the check never moved); the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
     const r={sel:O,lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won};det.set(k,r);return r};
   const better=(a,b)=>a.won&&(!b.won||a.avg<b.avg*(1-HGAIN));
   let cur=sel0.slice(),best=await ev(cur);if(!best)return;const base=best;
@@ -3976,8 +3976,11 @@ async function tierHintRen(gen,body){
     if(!changed&&types.length>1){      // 26.10.1 two types at once (the user: E1 off alone and G2 / S2 on alone were no better, together they were): the lowest tier of two types one step up or down each; the first better one wins, then the single moves again
       const tops=c=>Math.max(...cur.filter(x=>x[0]==c).map(x=>+x.slice(1))),bots=c=>Math.min(...cur.filter(x=>x[0]==c).map(x=>+x.slice(1))),rg=(c,t)=>{const r=[];for(let u=tops(c);u>=t;u--)if($('s'+c+u))r.push(c+u);return r},lo=c=>c=='M'?3:1;
       pairs:for(let i=0;i<types.length;i++)for(let j=i+1;j<types.length;j++){const a=types[i],b2=types[j];for(const da of [-1,1])for(const db of [-1,1]){const ta=bots(a)+da,tb=bots(b2)+db;if(ta<lo(a)||tb<lo(b2)||ta>tops(a)||tb>tops(b2))continue;
-        const ra=rg(a,ta),rb=rg(b2,tb);if(!ra.length||!rb.length)continue;const cand=[...cur.filter(x=>x[0]!=a&&x[0]!=b2),...ra,...rb];if(kk(cand)==kk(cur))continue;const r=await ev(cand);if(!r)return;if(better(r,best)){cur=cand;best=r;changed=true;break pairs}}}}
+        const ra=rg(a,ta),rb=rg(b2,tb);if(!ra.length||!rb.length)continue;const cand=[...cur.filter(x=>x[0]!=a&&x[0]!=b2),...ra,...rb];if(kk(cand)==kk(cur))continue;const r=await ev(cand);if(!r)return;if(better(r,best)){cur=cand;best=r;changed=true;break pairs}}}
+      if(!changed&&['E','G','S'].every(c=>types.includes(c)))for(const d of [-1,1]){const tE=bots('E')+d,tG=bots('G')-d,tS=bots('S')-d;if(tE<1||tG<1||tS<1||tE>tops('E')||tG>tops('G')||tS>tops('S'))continue;      // 26.10.4 the engineers against the army (the user: more engineer tiers or more army): the lowest engineer tier one step up with the lowest G and S tiers one step down, and the other way round
+        const cand=[...cur.filter(x=>!'EGS'.includes(x[0])),...rg('E',tE),...rg('G',tG),...rg('S',tS)];if(kk(cand)==kk(cur))continue;const r=await ev(cand);if(!r)return;if(better(r,best)){cur=cand;best=r;changed=true;break}}}
     if(!changed)break}
+  for(const c of types){for(;;){const ts=cur.filter(x=>x[0]==c).map(x=>+x.slice(1));if(ts.length<2)break;const cand=cur.filter(x=>x!=c+Math.min(...ts)),r=await ev(cand);if(!r)return;if(r.won&&r.avg<=best.avg*(1+1e-9)){cur=cand;best=r}else break}}      // 26.10.4 a lowest tier that changes nothing (the lowest tiers give way: the cut takes it all) is unticked
   if(gen!==HINTGEN)return;
   const fin=async sel=>{const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q=renQ(P,c),res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
     const tr=renOkN(l,renArmy(Q,res));let sum=0,won=tr==RENREP[l].length,lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityGP(D,i);sum+=r.avg;lo=Math.min(lo,r.lo);hi=Math.max(hi,r.hi);if(!r.won)won=false});return{lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won,tr}};      // the shown numbers: the same as the page (renFit to 0.05 %)
