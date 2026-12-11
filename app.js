@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.11.0';
+const APP_VERSION='26.11.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -748,15 +748,15 @@ let XPM=null,XTAB=null;      // the open panel: 'exp' (export), 'imp' (import) o
 function exportText(){
   const d=snap(),t=['n='+tabs[active].name.replace(/ /g,'_')],num=id=>$(id).matches(NUMBOX),val=(id,x)=>num(id)?String(x).replace(/,/g,''):String(x);
   for(const [id,x] of Object.entries(d.vals)){const w=id=='epic'?xep(x):val(id,x);if(w!==val(id,BLANK.vals[id]))t.push(xkey(id)+'='+w)}
-  let T='';for(const c of 'ESGM'){let q='';for(let i=1;i<=9;i++)if(d.chk['s'+c+i])q+=i;if(q)T+=c+q}
-  t.push('T='+T);
+  let T='',TX='';for(const c of 'ESGM'){const on=[];for(let i=1;i<=9;i++)if(d.chk['s'+c+i])on.push(i);if(!on.length)continue;const a=on[0],b=on[on.length-1];let g='';for(let i=a+1;i<b;i++)if(!on.includes(i))g+=i;T+=c+a+(b>a?b:'');if(g)TX+=c+g}      // 26.11.1 the ticked tiers as ranges (the user): E18 = E1 - E8, M9 = M9 alone; a tier off inside a range goes to Tx (Tx=G5: G5 off)
+  t.push('T='+T);if(TX)t.push('Tx='+TX);
   for(const [id,c] of Object.entries(d.chk))if(!/^s[ESGM]\d$/.test(id)&&c!==BLANK.chk[id])t.push(id+'='+(c?1:0));      // any other tick box (none now)
   {const dx=BLANK.X||[];if(d.X.length!==dx.length||d.X.some(n=>!dx.includes(n)))t.push('x='+(d.X.length?d.X.map(xcode).join(''):'-'))}      // only when it differs from a new tab (x=- : nothing switched off)      // 3 characters per switched-off troop (the first versions wrote the names, they are still read)
   if(d.atk=='players')t.push('at=p');else if(d.atk=='monsters')t.push('at=m');
   if(d.mode!='max')t.push('mo='+d.mode);
   if(d.enemy!='4')t.push('en='+d.enemy);
-  if(d.le.mode!='max'||d.le.enemy!='4')t.push('le='+d.le.mode+':'+d.le.enemy);
-  if(d.lp!='cp')t.push('lp='+d.lp);
+  if(d.atk!='epics'&&(d.le.mode!='max'||d.le.enemy!='4'))t.push('le='+d.le.mode+':'+d.le.enemy);      // 26.11.1 le / lp = the mode each view returns to; in its own view it is the mode shown (mo, en), so it is left out
+  if(d.atk!='players'&&d.lp!='cp')t.push('lp='+d.lp);
   return XHEAD+' v'+APP_VERSION.split('.').slice(0,2).join('.')+'\n'+t.join(' ')+'\n';
 }
 function drawXP(){
@@ -773,11 +773,12 @@ async function xCopy(){
 function parseKrappy(txt){      // the short text -> the same object the first (JSON) version read
   const m=txt.search(/Krappy Calculator/i);if(m<0)return null;
   const ids={};Object.keys(BLANK.vals).forEach(id=>{ids[xkey(id)]=id});ids.epic='epic';
-  const r={vals:{},chk:{},got:0},tok=txt.slice(m).replace(/^Krappy Calculator\s*v?\S*/i,'').match(/\S+/g)||[];
+  const r={vals:{},chk:{},got:0},tok=txt.slice(m).replace(/^Krappy Calculator\s*v?\S*/i,'').match(/\S+/g)||[],hv=txt.slice(m).match(/^Krappy Calculator\s*v?(\d+)\.(\d+)/i),oldT=!!hv&&(+hv[1]<26||(+hv[1]==26&&+hv[2]<11));      // 26.11.1 oldT: a text older than v26.11 lists every ticked tier (T=E12345678)
   for(const tk of tok){
     const i=tk.indexOf('=');if(i<1)continue;const k=tk.slice(0,i),w=tk.slice(i+1);let ok=true;
     if(k=='n')r.name=w.replace(/_/g,' ');
-    else if(k=='T'){const on=new Set();for(const g of w.matchAll(/([ESGM])(\d+)/g))for(const c of g[2])on.add('s'+g[1]+c);Object.keys(BLANK.chk).forEach(id=>{if(/^s[ESGM]\d$/.test(id))r.chk[id]=on.has(id)})}
+    else if(k=='T'){const on=new Set();for(const g of w.matchAll(/([ESGM])(\d+)/g)){const q=g[2];if(q.length==2&&!oldT&&+q[0]<+q[1])for(let i=+q[0];i<=+q[1];i++)on.add('s'+g[1]+i);else for(const c of q)on.add('s'+g[1]+c)}Object.keys(BLANK.chk).forEach(id=>{if(/^s[ESGM]\d$/.test(id))r.chk[id]=on.has(id)})}      // 26.11.1 two digits: a range (E18 = E1 - E8); one digit: that tier; more (the texts before): every tier listed
+    else if(k=='Tx')r.tx=w;      // 26.11.1 the tiers off inside a range
     else if(k=='x')r.X=w=='-'?[]:/^[0-9a-z]+$/.test(w)?(w.match(/.{3}/g)||[]).map(c=>xmap()[c]).filter(Boolean):w.split(',').filter(Boolean).map(q=>q.replace(/_/g,' '));      // codes (lower case and digits only) or, as before, names
     else if(k=='at')r.atk=w=='p'?'players':w=='m'?'monsters':'epics';
     else if(k=='mo')r.mode=w;
@@ -789,6 +790,7 @@ function parseKrappy(txt){      // the short text -> the same object the first (
     else ok=false;
     if(ok)r.got++;
   }
+  if(r.tx)for(const g of r.tx.matchAll(/([ESGM])(\d+)/g))for(const c of g[2])if(Object.prototype.hasOwnProperty.call(r.chk,'s'+g[1]+c))r.chk['s'+g[1]+c]=false;
   return r;
 }
 function importText(txt){
@@ -816,8 +818,8 @@ function importText(txt){
   if(Array.isArray(r.X))d.X=list(r.X);d.S=[];
   d.atk=r.atk=='players'||r.atk=='monsters'?r.atk:'epics';
   d.mode=XMODES.includes(r.mode)?r.mode:'max';d.enemy=XENEMY.includes(String(r.enemy))?String(r.enemy):'4';
-  d.le=r.le&&typeof r.le=='object'&&XMODES.includes(r.le.mode)&&XENEMY.includes(String(r.le.enemy))?{mode:r.le.mode,enemy:String(r.le.enemy)}:{mode:'max',enemy:'4'};
-  d.lp=['cp','cpd','lava','arena','pvpmax','ren'].includes(r.lp)?r.lp:'cp';
+  d.le=r.le&&typeof r.le=='object'&&XMODES.includes(r.le.mode)&&XENEMY.includes(String(r.le.enemy))?{mode:r.le.mode,enemy:String(r.le.enemy)}:d.atk=='epics'&&!PVMODES.includes(d.mode)&&d.mode!='mon'?{mode:d.mode,enemy:d.enemy}:{mode:'max',enemy:'4'};
+  {const LP=['cp','cpd','lava','arena','pvpmax','ren'];d.lp=LP.includes(r.lp)?r.lp:d.atk=='players'&&LP.includes(d.mode)?d.mode:'cp'}      // 26.11.1 no le / lp: the view's own mode
   let nm=typeof r.name=='string'&&r.name.trim()?r.name.trim().slice(0,24):'Imported';const base=nm;let k=2;
   while(tabs.some(t=>t.name===nm))nm=base.slice(0,20)+' '+k++;
   save();tabs.push({name:nm,data:d});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
@@ -854,7 +856,7 @@ async function ocrRead(file,prog){await ocrLoad();
 function ocrClean(raw){
   const keys={},num={};      // canonical keys; num = the keys of number boxes
   Object.keys(BLANK.vals).forEach(id=>{const k=xkey(id);keys[k]=1;if($(id)&&$(id).matches(NUMBOX))num[k]=1});
-  ['n','T','x','at','mo','en','le','lp',...Object.keys(BLANK.chk).filter(k=>!/^s[ESGM]\d$/.test(k))].forEach(k=>keys[k]=1);
+  ['n','T','Tx','x','at','mo','en','le','lp',...Object.keys(BLANK.chk).filter(k=>!/^s[ESGM]\d$/.test(k))].forEach(k=>keys[k]=1);
   const low={};Object.keys(keys).forEach(k=>(low[k.toLowerCase()]=low[k.toLowerCase()]||[]).push(k));
   const canon=k=>keys[k]?k:(low[k.toLowerCase()]&&low[k.toLowerCase()].length==1?low[k.toLowerCase()][0]:null);
   let t=String(raw||'');const m=t.search(/k\w{0,2}appy\s*c\w{0,3}[il1]cul\w{2,4}/i),m2=m<0?t.search(/alculator/i):m;
@@ -865,7 +867,7 @@ function ocrClean(raw){
     const k0=tk.slice(0,i).replace(/^[^A-Za-z]+/,''),k=canon(k0);let w=tk.slice(i+1).replace(/[|\[\]{}()<>,;:]+$/,'');
     if(!k){drop.push(tk);continue}
     if(num[k]){const f=w.replace(/[Oo]/g,'0').replace(/[lI|!]/g,'1').replace(/[Ss]/g,'5').replace(/B/g,'8').replace(/[^0-9.]/g,'');if(/^\d+(\.\d+)?$/.test(f)){if(f!==w)bad.push(k+'='+f+' (read as '+w+')');w=f}else bad.push(tk)}
-    else if(k=='T'){const f=w.toUpperCase().replace(/[^ESGM1-9]/g,'');if(!/^([ESGM][1-9]+)+$/.test(f))bad.push(tk);w=f||w}
+    else if(k=='T'||k=='Tx'){const f=w.toUpperCase().replace(/[^ESGM1-9]/g,'');if(!/^([ESGM][1-9]+)+$/.test(f))bad.push(tk);w=f||w}
     out.push(k+'='+w)}
   return{text:'Krappy Calculator v'+(ver||APP_VERSION.split('.').slice(0,2).join('.'))+'\n'+out.join(' ')+'\n',n:out.length,bad,drop}}
 async function xShot(file){
