@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.11.1';
+const APP_VERSION='26.11.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -733,13 +733,13 @@ function tabClick(e){
 }
 // ---- export / import: every input of the open tab as a short text, and back. An import opens as a NEW tab: nothing that is already saved is overwritten ----
 // The text: a title line, then  key=value  pieces (one space between them). A box that holds the blank value (0) is left out, a number has no thousands commas, a space in a name is _ ; the key is short:
-// L Leadership, U Authority, D Dominance, F Food prod., R Revive, Tp Temple level (13.1; left out when it is 45), A Action; hG / sG = health / strength bonus of Guardsmen (S, M, E, and Gi El Dr Be Me Mo Ra Fl Ep Pl the same way), dGi = Double strike; T = the ticked tiers (E89S89G89M789 = E8 E9 S8 S9 G8 G9 M7 M8 M9);
-// n = name, x = switched-off troops (3 characters each, see xcode), at = Attack players, mo / en / le / lp = attack mode. Text of the first version (JSON, "Stack Calculator inputs") is still read.
+// L Leadership, U Authority, D Dominance, F Food prod., R Revive, Tp Temple level (13.1; left out when it is 45), A Action; hG / sG = health / strength bonus of Guardsmen (S, M, E, and Gi El Dr Be Me Mo Ra Fl Ep Pl the same way), dGi = Double strike; T = the ticked tiers as ranges (E18S89G9M79 = E1 - E8, S8 S9, G9, M7 - M9), Tx = the tiers off inside a range (Tx=E5 : E5 off);
+// n = name, x = switched-off troops (3 characters each, see xcode), mo = attack mode (it gives the view: a players mode = Attack players, mon = Attack monsters, any other = Attack epic monsters), en = the enemy stacks (in the epics view), le / lp = the mode the other views return to. 26.11.2 only texts of this form are read (the user).
 const XMODES=['max','ren','lava','arena','pvpmax','cpd','cp','kill','kill4','mon'],XENEMY=['3','4','6','8'],XHEAD='Krappy Calculator',XFIX={capA:'L',capU:'U',capM:'D',foodP:'F',brkL:'BL',revm:'R',shw:'A',temple:'Tp',renLv:'Lv',epic:'E'},XSUF={Epic:'Ep',Players:'Pl',Giant:'Gi',Elemental:'El',Dragon:'Dr',Beast:'Be',Melee:'Me',Mounted:'Mo',Ranged:'Ra',Flying:'Fl',Scout:'Sc',EMH:'EM'};
 const xkey=id=>{const m=/^(bh|bs|dh)_(.+)$/.exec(id);return XFIX[id]||(m?{bh:'h',bs:'s',dh:'d'}[m[1]]+(XSUF[m[2]]||m[2]):id)};      // bh_G -> hG, bs_G -> sG, dh_Giant -> dGi, bs_Epic -> sEp
-const EPALIAS={Hermit:'Forest Blade',her:'Forest Blade','Forest Hermit':'Forest Blade'};      // 24.12.2 the epic renamed to its event name (the user; the squad is led by the Forest Hermit): an older tab or export with the old name still finds it
+const EPALIAS={Hermit:'Forest Blade','Forest Hermit':'Forest Blade'};      // 24.12.2 the epic renamed to its event name (the user; the squad is led by the Forest Hermit): an older tab or export with the old name still finds it
 const EPCODE={Doomtree:'dmt'};      // 26.9.4 an epic whose first 3 letters are taken (doo = Doomsday) gets its own code in the export
-const xep=n=>EPCODE[n]||String(n).slice(0,3).toLowerCase(),xepn=c=>{if(EPALIAS[c])c=EPALIAS[c];{const k=Object.keys(EPCODE).find(n=>EPCODE[n]===String(c).toLowerCase());if(k)return k}const e=EPICS.find(q=>q.n===c)||EPICS.find(q=>xep(q.n)==String(c).slice(0,3).toLowerCase());return e?e.n:c};      // 20.5.1: the epic in the export is its first 3 letters (arm = Armageddon/Basilisk); the full name of an older export is still read
+const xep=n=>EPCODE[n]||String(n).slice(0,3).toLowerCase(),xepn=c=>{{const k=Object.keys(EPCODE).find(n=>EPCODE[n]===String(c).toLowerCase());if(k)return k}const e=EPICS.find(q=>q.n===c)||EPICS.find(q=>xep(q.n)==String(c).slice(0,3).toLowerCase());return e?e.n:c};      // 20.5.1: the epic in the export is its first 3 letters (arm = Armageddon/Basilisk); the full name of an older export is still read
 const xhash=q=>{let h=2166136261;for(let i=0;i<q.length;i++){h^=q.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h};
 const xcode=nm=>(xhash(nm)%46656).toString(36).padStart(3,'0');      // a troop (or mercenary) as 3 characters 0-9a-z: from its name, so it does not depend on the order of the tables; no two names of today share a code
 let XMAP=null;
@@ -752,9 +752,8 @@ function exportText(){
   t.push('T='+T);if(TX)t.push('Tx='+TX);
   for(const [id,c] of Object.entries(d.chk))if(!/^s[ESGM]\d$/.test(id)&&c!==BLANK.chk[id])t.push(id+'='+(c?1:0));      // any other tick box (none now)
   {const dx=BLANK.X||[];if(d.X.length!==dx.length||d.X.some(n=>!dx.includes(n)))t.push('x='+(d.X.length?d.X.map(xcode).join(''):'-'))}      // only when it differs from a new tab (x=- : nothing switched off)      // 3 characters per switched-off troop (the first versions wrote the names, they are still read)
-  if(d.atk=='players')t.push('at=p');else if(d.atk=='monsters')t.push('at=m');
-  if(d.mode!='max')t.push('mo='+d.mode);
-  if(d.enemy!='4')t.push('en='+d.enemy);
+  if(d.mode!='max')t.push('mo='+d.mode);      // 26.11.2 the mode gives the view (no at)
+  if(d.atk=='epics'&&d.enemy!='4')t.push('en='+d.enemy);      // 26.11.2 the enemy stacks only in the epics view (the others keep it in le)
   if(d.atk!='epics'&&(d.le.mode!='max'||d.le.enemy!='4'))t.push('le='+d.le.mode+':'+d.le.enemy);      // 26.11.1 le / lp = the mode each view returns to; in its own view it is the mode shown (mo, en), so it is left out
   if(d.atk!='players'&&d.lp!='cp')t.push('lp='+d.lp);
   return XHEAD+' v'+APP_VERSION.split('.').slice(0,2).join('.')+'\n'+t.join(' ')+'\n';
@@ -773,14 +772,13 @@ async function xCopy(){
 function parseKrappy(txt){      // the short text -> the same object the first (JSON) version read
   const m=txt.search(/Krappy Calculator/i);if(m<0)return null;
   const ids={};Object.keys(BLANK.vals).forEach(id=>{ids[xkey(id)]=id});ids.epic='epic';
-  const r={vals:{},chk:{},got:0},tok=txt.slice(m).replace(/^Krappy Calculator\s*v?\S*/i,'').match(/\S+/g)||[],hv=txt.slice(m).match(/^Krappy Calculator\s*v?(\d+)\.(\d+)/i),oldT=!!hv&&(+hv[1]<26||(+hv[1]==26&&+hv[2]<11));      // 26.11.1 oldT: a text older than v26.11 lists every ticked tier (T=E12345678)
+  const r={vals:{},chk:{},got:0},tok=txt.slice(m).replace(/^Krappy Calculator\s*v?\S*/i,'').match(/\S+/g)||[]
   for(const tk of tok){
     const i=tk.indexOf('=');if(i<1)continue;const k=tk.slice(0,i),w=tk.slice(i+1);let ok=true;
     if(k=='n')r.name=w.replace(/_/g,' ');
-    else if(k=='T'){const on=new Set();for(const g of w.matchAll(/([ESGM])(\d+)/g)){const q=g[2];if(q.length==2&&!oldT&&+q[0]<+q[1])for(let i=+q[0];i<=+q[1];i++)on.add('s'+g[1]+i);else for(const c of q)on.add('s'+g[1]+c)}Object.keys(BLANK.chk).forEach(id=>{if(/^s[ESGM]\d$/.test(id))r.chk[id]=on.has(id)})}      // 26.11.1 two digits: a range (E18 = E1 - E8); one digit: that tier; more (the texts before): every tier listed
+    else if(k=='T'){const on=new Set();for(const g of w.matchAll(/([ESGM])(\d+)/g)){const q=g[2];for(let i=+q[0];i<=+q[q.length-1];i++)on.add('s'+g[1]+i)}Object.keys(BLANK.chk).forEach(id=>{if(/^s[ESGM]\d$/.test(id))r.chk[id]=on.has(id)})}      // 26.11.1 a range: E18 = E1 - E8, M9 = M9
     else if(k=='Tx')r.tx=w;      // 26.11.1 the tiers off inside a range
-    else if(k=='x')r.X=w=='-'?[]:/^[0-9a-z]+$/.test(w)?(w.match(/.{3}/g)||[]).map(c=>xmap()[c]).filter(Boolean):w.split(',').filter(Boolean).map(q=>q.replace(/_/g,' '));      // codes (lower case and digits only) or, as before, names
-    else if(k=='at')r.atk=w=='p'?'players':w=='m'?'monsters':'epics';
+    else if(k=='x')r.X=w=='-'?[]:(w.match(/.{3}/g)||[]).map(c=>xmap()[c]).filter(Boolean);      // codes (lower case and digits only) or, as before, names
     else if(k=='mo')r.mode=w;
     else if(k=='en')r.enemy=w;
     else if(k=='lp')r.lp=w;
@@ -794,14 +792,8 @@ function parseKrappy(txt){      // the short text -> the same object the first (
   return r;
 }
 function importText(txt){
-  let r=parseKrappy(txt);
-  if(!r){      // the first version: JSON between the first { and the last }
-    const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<a)return{ok:false,msg:'No inputs found in the text.'};
-    try{r=JSON.parse(txt.slice(a,b+1))}catch(e){return{ok:false,msg:'The text is incomplete or was changed: paste the whole exported text.'}}
-    if(!r||typeof r!='object'||!r.vals||typeof r.vals!='object')return{ok:false,msg:'No inputs found in the text.'};
-    r.got=Object.keys(r.vals).length;
-  }
-  if(!r.got)return{ok:false,msg:'No inputs found in the text.'};
+  const r=parseKrappy(txt);
+  if(!r||!r.got)return{ok:false,msg:'No inputs found in the text.'};
   const d=clone(BLANK),list=x=>x.filter(q=>typeof q=='string'&&q.length<=40).slice(0,300),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   let n=0;
   for(const [id,val] of Object.entries(r.vals)){      // only the boxes this page has; a box the text lacks keeps the blank value (0)
@@ -816,8 +808,8 @@ function importText(txt){
   if(r.chk&&typeof r.chk=='object')for(const [id,c] of Object.entries(r.chk))if(own(BLANK.chk,id)&&typeof c=='boolean')d.chk[id]=c;
   d.O=[];for(const c of 'ESGM')for(let i=1;i<=9;i++)if(d.chk['s'+c+i])d.O.push(c+i);      // the kill order of the ticked tiers (the same as sync() builds it)
   if(Array.isArray(r.X))d.X=list(r.X);d.S=[];
-  d.atk=r.atk=='players'||r.atk=='monsters'?r.atk:'epics';
   d.mode=XMODES.includes(r.mode)?r.mode:'max';d.enemy=XENEMY.includes(String(r.enemy))?String(r.enemy):'4';
+  d.atk=PVMODES.includes(d.mode)?'players':d.mode=='mon'?'monsters':'epics';      // 26.11.2 the view from the mode
   d.le=r.le&&typeof r.le=='object'&&XMODES.includes(r.le.mode)&&XENEMY.includes(String(r.le.enemy))?{mode:r.le.mode,enemy:String(r.le.enemy)}:d.atk=='epics'&&!PVMODES.includes(d.mode)&&d.mode!='mon'?{mode:d.mode,enemy:d.enemy}:{mode:'max',enemy:'4'};
   {const LP=['cp','cpd','lava','arena','pvpmax','ren'];d.lp=LP.includes(r.lp)?r.lp:d.atk=='players'&&LP.includes(d.mode)?d.mode:'cp'}      // 26.11.1 no le / lp: the view's own mode
   let nm=typeof r.name=='string'&&r.name.trim()?r.name.trim().slice(0,24):'Imported';const base=nm;let k=2;
@@ -856,7 +848,7 @@ async function ocrRead(file,prog){await ocrLoad();
 function ocrClean(raw){
   const keys={},num={};      // canonical keys; num = the keys of number boxes
   Object.keys(BLANK.vals).forEach(id=>{const k=xkey(id);keys[k]=1;if($(id)&&$(id).matches(NUMBOX))num[k]=1});
-  ['n','T','Tx','x','at','mo','en','le','lp',...Object.keys(BLANK.chk).filter(k=>!/^s[ESGM]\d$/.test(k))].forEach(k=>keys[k]=1);
+  ['n','T','Tx','x','mo','en','le','lp',...Object.keys(BLANK.chk).filter(k=>!/^s[ESGM]\d$/.test(k))].forEach(k=>keys[k]=1);
   const low={};Object.keys(keys).forEach(k=>(low[k.toLowerCase()]=low[k.toLowerCase()]||[]).push(k));
   const canon=k=>keys[k]?k:(low[k.toLowerCase()]&&low[k.toLowerCase()].length==1?low[k.toLowerCase()][0]:null);
   let t=String(raw||'');const m=t.search(/k\w{0,2}appy\s*c\w{0,3}[il1]cul\w{2,4}/i),m2=m<0?t.search(/alculator/i):m;
