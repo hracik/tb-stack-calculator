@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.11.2';
+const APP_VERSION='26.11.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -542,7 +542,7 @@ let G5M=null;
 function G5(t){return t.cls=='G'&&t.cat=='Mounted'&&!(G5M||(G5M=new Set([...MERC,...MERC_LATER].map(m=>m[2])))).has(t.name)}      // the +5 % Double damage: only the Guardsmen mounted units of the army (Leadership troops); no mercenary has it (the user, 2026-11-05)
 function vsText(t,P){return vsText0(t,P)+(P.pm&&t.cls=='S'&&t.cat!='Scout'?' · double damage':'')+(G5(t)?' · +5 % double damage':t.dd?' · +'+t.dd+' % double damage':'')}      // PvP Max damage: the Specialists deal double damage, too
 function vsText0(t,P){
-  if(P.one){const f=(t.vs[3]||0)+(t.vt&&t.vt.Human||0);return(f>0?'+'+pct(f)+' vs. flying':'no bonus')+(t.cls=='S'&&t.cat!='Scout'?' · double damage':'')}
+  if(P.one){const f=vsRatio(t,P);return(f>0?'+'+pct(f)+' vs. '+cpEn(P).cat.toLowerCase():'no bonus')+(t.cls=='S'&&t.cat!='Scout'?' · double damage':'')}
   const CL=['melee','ranged','mounted','flying'],use=NOMT(P)?[0,1,3]:[0,1,2,3],ve=veOf(t,P);
   let m=0;use.forEach(i=>{if(t.vs[i]>m)m=t.vs[i]});
   const idx=m>0?use:[0,1,2,3];
@@ -700,6 +700,8 @@ function tabClick(e){
     else if(k=='eopen'){EPM=true;drawEP()}
     else if(k=='mopen'){MOM=true;drawEP()}
     else if(k=='ropen'){RLM=true;drawEP()}
+    else if(k=='copen'){CPM=true;drawEP()}
+    else if(k=='cpick'){const s=$('cpEn');if(s&&CPEN[a.dataset.c]){s.value=a.dataset.c;SO=[];epShut();s.dispatchEvent(new Event('change',{bubbles:true}))}else epShut()}      // 26.11.3 a CP enemy is chosen
     else if(k=='rpick'){const s=$('renLv');if(s){s.value=a.dataset.l||'';epShut();s.dispatchEvent(new Event('change',{bubbles:true}))}else epShut()}      // 24.15.0 a Renegades level is chosen
     else if(k=='mpick'){$('monster').value=a.dataset.m||MONSTERS[0].n;SO=[];epShut();$('monster').dispatchEvent(new Event('change',{bubbles:true}))}
     else if(k=='eclose')epShut();
@@ -735,7 +737,7 @@ function tabClick(e){
 // The text: a title line, then  key=value  pieces (one space between them). A box that holds the blank value (0) is left out, a number has no thousands commas, a space in a name is _ ; the key is short:
 // L Leadership, U Authority, D Dominance, F Food prod., R Revive, Tp Temple level (13.1; left out when it is 45), A Action; hG / sG = health / strength bonus of Guardsmen (S, M, E, and Gi El Dr Be Me Mo Ra Fl Ep Pl the same way), dGi = Double strike; T = the ticked tiers as ranges (E18S89G9M79 = E1 - E8, S8 S9, G9, M7 - M9), Tx = the tiers off inside a range (Tx=E5 : E5 off);
 // n = name, x = switched-off troops (3 characters each, see xcode), mo = attack mode (it gives the view: a players mode = Attack players, mon = Attack monsters, any other = Attack epic monsters), en = the enemy stacks (in the epics view), le / lp = the mode the other views return to. 26.11.2 only texts of this form are read (the user).
-const XMODES=['max','ren','lava','arena','pvpmax','cpd','cp','kill','kill4','mon'],XENEMY=['3','4','6','8'],XHEAD='Krappy Calculator',XFIX={capA:'L',capU:'U',capM:'D',foodP:'F',brkL:'BL',revm:'R',shw:'A',temple:'Tp',renLv:'Lv',epic:'E'},XSUF={Epic:'Ep',Players:'Pl',Giant:'Gi',Elemental:'El',Dragon:'Dr',Beast:'Be',Melee:'Me',Mounted:'Mo',Ranged:'Ra',Flying:'Fl',Scout:'Sc',EMH:'EM'};
+const XMODES=['max','ren','lava','arena','pvpmax','cpd','cp','kill','kill4','mon'],XENEMY=['3','4','6','8'],XHEAD='Krappy Calculator',XFIX={capA:'L',capU:'U',capM:'D',foodP:'F',brkL:'BL',revm:'R',shw:'A',temple:'Tp',renLv:'Lv',epic:'E',cpEn:'C'},XSUF={Epic:'Ep',Players:'Pl',Giant:'Gi',Elemental:'El',Dragon:'Dr',Beast:'Be',Melee:'Me',Mounted:'Mo',Ranged:'Ra',Flying:'Fl',Scout:'Sc',EMH:'EM'};
 const xkey=id=>{const m=/^(bh|bs|dh)_(.+)$/.exec(id);return XFIX[id]||(m?{bh:'h',bs:'s',dh:'d'}[m[1]]+(XSUF[m[2]]||m[2]):id)};      // bh_G -> hG, bs_G -> sG, dh_Giant -> dGi, bs_Epic -> sEp
 const EPALIAS={Hermit:'Forest Blade','Forest Hermit':'Forest Blade'};      // 24.12.2 the epic renamed to its event name (the user; the squad is led by the Forest Hermit): an older tab or export with the old name still finds it
 const EPCODE={Doomtree:'dmt'};      // 26.9.4 an epic whose first 3 letters are taken (doo = Doomsday) gets its own code in the export
@@ -1187,12 +1189,12 @@ async function hCopy(){      // the inputs of the open tab as the Export text, s
   const m=$('hmsg');if(m)m.textContent=ok?'Copied. Paste it into your message.':'Copying did not work here: use Export under the tabs and copy the text from there.';
 }
 const hpShut=()=>{if(HP){HP=false;drawHP()}};
-let EPM=false,MOM=false,RLM=false,EVSM=false;      // 19.0.36: the epic chooser (opened by the score tile)
+let EPM=false,MOM=false,RLM=false,EVSM=false,CPM=false;      // 26.11.3 CPM: the CP enemy chooser      // 19.0.36: the epic chooser (opened by the score tile)
 let MFOCUS=null;      // the button that opened a choice window: the focus goes back to it when the window closes
 const mIn=(sel,was)=>{if(!was)MFOCUS=document.activeElement;const b=document.querySelector(sel+' .epl button.on')||document.querySelector(sel+' .epl button');if(b&&!was)b.focus()};
 const mBack=fb=>{const o=MFOCUS;MFOCUS=null;const t=o&&o!==document.body&&document.contains(o)?o:$(fb);if(t)t.focus()};
 function drawEP(){
-  const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',on||FMP||HP||!!(AP&&FB.key));
+  const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',on||FMP||HP||!!(AP&&FB.key));
   if(!on){p.innerHTML='';if(was)mBack('ebtn');return}
   if(EVSM){const it=(n,c)=>'<button type="button" data-act="evs" data-n="'+esc(n)+'"'+(EVSTAR.has(n)?' class="on"':'')+' aria-pressed="'+EVSTAR.has(n)+'">'+evImg(n,c,'epi')+'<span class="epn" data-notr>'+esc(n)+'</span><small class="evst">'+(EVSTAR.has(n)?'\u2605':'\u2606')+'</small></button>';      // 25.5.11 the events to follow: the same window as the epic chooser; a tap follows / unfollows (the window stays open)
     p.innerHTML='<div class="amh"><div class="amt">Choose events</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div><div class="epl"><div class="eplh">Mini events</div>'+EVM.map(m=>it(m[0],m[2])).join('')+(EVK=='seasonal'?'<div class="eplh">Forest events</div>'+EVFN.map(n=>it(n)).join(''):'')+'</div>';
@@ -1200,6 +1202,9 @@ function drawEP(){
   if(RLM){const cur=$('renLv')?$('renLv').value:'',f=x=>(x/1e9).toFixed(2),rec=renRec();      // 24.15.0 the Renegades level chooser: the same window as the epic chooser - the picture, the level and the range of the enemy's total health, then a line and how many scenarios have how many troop stacks; the recommended level (our lowest damage beats its strongest scenario) is marked
     p.innerHTML='<div class="amh"><div class="amt">Choose the Renegades level</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div>'+(REND?'<div class="rld"><span>Damage, wall down</span><b>'+f(REND[0])+' \u2013 '+f(REND[1])+' B</b>'+(REN2?'<span>Damage, wall up</span><b>'+f(REN2[0])+' \u2013 '+f(REN2[1])+' B</b>':'')+'</div>':'')+'<div class="epl"><button type="button" data-act="rpick" data-l=""'+(cur?'':' class="on"')+'><span>None</span></button>'
       +Object.keys(RENREP).map(l=>{const r=renRange(l);if(!r)return '<button type="button" data-act="rpick" data-l="'+l+'" class="rlv'+(l==cur?' on':'')+'"><span class="rlt">'+renImg(l)+'<span class="rln"><span class="epn">Renegades '+l+'</span><small>Not known yet.</small></span><span class="rlr rlb">Work in progress</span></span></button>';return '<button type="button" data-act="rpick" data-l="'+l+'" class="rlv'+(l==cur?' on':'')+'"><span class="rlt">'+renImg(l)+'<span class="rln"><span class="epn">Renegades '+l+'</span><small class="rlhs"><span>'+RHEART+renHr(r,2)+'</span>'+(renSil(l)!=null?'<span class="rlsv">'+rCoin()+'<span data-notr>'+(s=>{if(s.lo==s.hi)return silF(s.lo);const A=silF(s.lo),B=silF(s.hi),u=x=>x.replace(/[\d.]/g,'');return (u(A)==u(B)?A.slice(0,A.length-u(A).length):A)+' \u2013 '+B})(renSilR(l))+'</span>'+(renSilR(l).lo<renSilR(l).hi?'<span class="rlav" data-notr>\u2300\u2009'+silF(renSil(l))+'</span>':'')+'</span>':'')+'</small>'+'</span>'+(l==rec?'<span class="rlr">Recommended</span>':renDone(l)?'':'<span class="rlr rlb">Work in progress</span>')+'</span><hr class="rlh">'+(REND?'<span class="rlp"><span class="rlr rlb">Troops '+renBeat(l)+' / '+RENREP[l].length+'</span>'+(w=>'<span class="rlr rlb">Wall '+w.k+' / '+w.n+'</span>')(renWalls(l,RENCH.length?renBest(l).eng0:RENG))+'</span>':'')+'<small class="rls"><span class="rlas">\u2300 '+(st=>+(st.reduce((q,[n,c])=>q+n*c,0)/st.reduce((q,[n,c])=>q+c,0)).toFixed(1))(renStk(l))+' stacks</span> \u00b7 '+renStk(l).map(([n,c])=>'<span>'+c+'\u00d7 '+n+' stacks</span>').join('; ')+'</small></button>'}).join('')+'</div>';
+    mIn('#epp',was);return}
+  if(CPM){const cur=$('cpEn').value||'G9F',ic=n=>ICD[n]?'<img class="epi" src="'+ICD[n]+'" alt="">':'<span class="epi epe"></span>';      // 26.11.3 the CP enemy chooser: the same window as the epic chooser
+    p.innerHTML='<div class="amh"><div class="amt">Choose the enemy</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div><div class="epl">'+Object.entries(CPEN).map(([k,n])=>'<button type="button" data-act="cpick" data-c="'+k+'"'+(k==cur?' class="on"':'')+'>'+ic(n)+'<span class="epn" data-notr>'+esc(n)+'</span><small><span data-notr>'+k.slice(0,2)+'</span> \u00b7 <span>'+TRN[n].cat+'</span></small></button>').join('')+'</div>';
     mIn('#epp',was);return}
   if(MOM){const cur=$('monster').value||MONSTERS[0].n;      // 22.8 the monster chooser: the same window as the epic chooser
     p.innerHTML='<div class="amh"><div class="amt">Choose the monster</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div><div class="epl">'+MONSTERS.map(m=>'<button type="button" data-act="mpick" data-m="'+esc(m.n)+'"'+(m.n==cur?' class="on"':'')+'><img class="epi" src="'+MIC[m.ic]+'" alt=""><span class="epn" data-notr>'+esc(m.n)+'</span><small><span>Level</span> <span data-notr>'+m.lv+'</span></small></button>').join('')+'</div>';
@@ -1214,7 +1219,7 @@ function hwOn(d=new Date()){const y=d.getFullYear();return d>=new Date(y,9,15)&&
 function witchOn(d=new Date()){const y=d.getFullYear();return d>=new Date(y,9,15)&&d<new Date(y,10,10)}      // 24.8.3 the Elder Witch (against the Pumpkin epics) is there only in the Halloween time and 7 days after it: 15 October to 9 November; otherwise she is hidden everywhere (not used, not listed)      // 23.3.12 the Halloween epics are listed only around Halloween: from 16 days before 31 October (15 October; 2 weeks + 2 days) until 2 days after it (2 November), every year (outside it the section is hidden, even when one of them is the chosen epic)
 const epImg=(e,c)=>e&&e.ic&&EPIC_IC[e.ic]?'<img class="'+c+'" src="'+EPIC_IC[e.ic]+'" alt="">':'';
 const sh0=x=>{const u=['','K','M','B','T'];let i=0,v=x;while(v>=1e3&&i<4){v/=1e3;i++}return(+v.toPrecision(3)).toString()+' '+u[i]};
-const epShut=()=>{if(EPM||MOM||RLM||EVSM){EPM=false;MOM=false;RLM=false;EVSM=false;drawEP()}};
+const epShut=()=>{if(EPM||MOM||RLM||EVSM||CPM){EPM=false;MOM=false;RLM=false;EVSM=false;CPM=false;drawEP()}};
 let LGM=false;      // the language chooser (opened by the language row of the menu), a window like the epic chooser
 function drawLG(){
   const p=$('lgp'),w=$('lgw2');if(!p)return;const was=!p.hidden;p.hidden=!LGM;if(w)w.hidden=!LGM;document.documentElement.classList.toggle('mlock',LGM||EPM||FMP||HP||!!(AP&&FB.key));
@@ -1251,11 +1256,11 @@ let apDn=null,inAmo=false;document.addEventListener('pointerdown',e=>{apDn=e.tar
 document.addEventListener('click',e=>{if(AP&&e.target&&e.target.id=='apw'&&apDn&&apDn.id=='apw')apShut()});
 document.addEventListener('click',e=>{if(HP&&e.target&&e.target.id=='hw'&&apDn&&apDn.id=='hw')hpShut()});
 document.addEventListener('click',e=>{if(LGM&&e.target&&e.target.id=='lgw2'&&apDn&&apDn.id=='lgw2')lgShut()});
-document.addEventListener('click',e=>{if((EPM||MOM||RLM||EVSM)&&e.target&&e.target.id=='epw'&&apDn&&apDn.id=='epw')epShut()});
+document.addEventListener('click',e=>{if((EPM||MOM||RLM||EVSM||CPM)&&e.target&&e.target.id=='epw'&&apDn&&apDn.id=='epw')epShut()});
 document.addEventListener('click',e=>{if(FMP&&e.target&&e.target.id=='fmw'&&apDn&&apDn.id=='fmw')fmShut()});
 document.addEventListener('keydown',e=>{      // the epic and language windows: arrow keys move through the list, Tab stays inside the window
-  if(!(EPM||RLM||EVSM||LGM))return;const k=e.key;if(!['ArrowDown','ArrowUp','Home','End','Tab'].includes(k))return;
-  const win=document.querySelector(EPM||RLM||EVSM?'#epp':'#lgp');if(!win)return;
+  if(!(EPM||RLM||EVSM||CPM||LGM))return;const k=e.key;if(!['ArrowDown','ArrowUp','Home','End','Tab'].includes(k))return;
+  const win=document.querySelector(EPM||RLM||EVSM||CPM?'#epp':'#lgp');if(!win)return;
   if(k=='Tab'){const f=[...win.querySelectorAll('button')];if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i<0||i==f.length-1)){e.preventDefault();f[0].focus()}return}
   const bs=[...win.querySelectorAll('.epl button')];if(!bs.length)return;const i=bs.indexOf(document.activeElement);
   let n=k=='ArrowDown'?(i<0?0:i+1):k=='ArrowUp'?(i<0?bs.length-1:i-1):k=='Home'?0:bs.length-1;
@@ -1279,7 +1284,8 @@ function getP(){
   p.lava=$('mode').value=='lava'||p.arena;      // 23.3.22 Lava: PvP Max damage against 12 enemy stacks (a full city), the mercenaries have no limit (no chain from the army)
   p.pm=$('mode').value=='pvpmax'||p.lava;                // PvP Max damage: a fully equipped enemy (4 stacks, every kind of troop), all bonuses and the Double strike count, no Epic strength
   p.cpd=$('mode').value=='cpd'||p.pm;            // CP death: the order that gives the most damage (PvP Max damage uses the same rules)
-  p.one=$('mode').value=='cp'||$('mode').value=='cpd';   // CP kill and CP death (PvP): ONE flying enemy stack - only the bonus against flying counts, the Double strike is unused
+  p.one=$('mode').value=='cp'||$('mode').value=='cpd';   // CP kill and CP death (PvP): ONE enemy stack - only the bonus against it counts, the Double strike is unused
+  if(p.one)p.cpE=CPEN[$('cpEn')?$('cpEn').value:'']||'Corax II';      // 26.11.3 the chosen enemy troop (Choose enemy): Corax II, Royal Lion II, Smiter II or Whitemane II
   p.cp=p.one||p.pm;                              // the PvP engine of the CP modes: tight stacks by health only, groups of equals
   p.pvp=p.cp||p.ren;                             // PvP rules (CP kill, CP death, Max damage and, since 14.9, Renegades): no Epic strength, no bonus against epic enemies, the Against players bonuses count, Specialists deal double damage before the squad bonus (damage, never strength)
   if(p.one)p.enemy=1;
@@ -1303,7 +1309,7 @@ function mults(t,P){                                    // [health multiplier, s
 // 3-stack and 6-stack (= two 3-stacks): the enemy has no mounted stack. Killshot is a 3-stack too.
 const NOMT=P=>P.enemy==3||P.enemy==6;
 // the biggest "vs" bonus the troop has against an enemy type that is present (no mounted enemy in the 3- and 6-stack modes); a ratio: 6.67 = +667%
-function vsRatio(t,P){if(P.one)return(t.vs[3]||0)+(t.vt&&t.vt.Human||0);      // CP kill: the only enemy is flying, so only the bonus against flying counts
+function vsRatio(t,P){if(P.one)return(t.vs[cpCi(P)]||0)+(t.vt&&t.vt[cpEn(P).type]||0);      // CP modes: the only enemy is the chosen troop, so only the bonus against its category and its type (Human; Royal Lion II: Beast) counts (26.11.3; was: Corax II)
   let m=0;(NOMT(P)?[0,1,3]:[0,1,2,3]).forEach(i=>{if(t.vs[i]>m)m=t.vs[i]});return m+(veOf(t,P))}      // + the bonus against epic enemies (it counts against every enemy stack, so it adds to the class bonus)
 // The troop's own bonus is ADDED to your strength bonuses in one pool: damage = base x (1 + (your bonuses + its bonus, in %)/100).
 // Compared with the same stack without its bonus that is a factor of 1 + bonus / (your strength multiplier), e.g. 1 + 6.67/101.51 = 1.0657.
@@ -2356,7 +2362,7 @@ const ICD={"City Walls VI":"data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZta
 const brImg=n=>ICD[n]?`<img class="ic2" src="${ICD[n]}" alt="">`:'<span class="ic2"></span>';
 const BRCITY='<svg class="ic2" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="6" fill="#2b2f3a"/><path d="M9 39V19h6v-4h4v4h3v-7h4v7h3v-4h4v4h6v20z" fill="#9aa3b5" stroke="#e8c27a" stroke-width="1.4" stroke-linejoin="round"/><path d="M21 39v-9a3 3 0 0 1 6 0v9z" fill="#2b2f3a"/></svg>';
 // who is hit in the report of the modes where the enemy is not shown stack by stack: an epic monster, the flying troop of the CP modes, the full city of Max damage, the Renegades
-function brEnemy(P){if(P.one)return{name:'Corax II',ic:brImg('Corax II')};if(P.pm)return{name:'Full city',ic:BRCITY};if(P.ren)return{name:'Renegades',ic:''};const e=epCur();return e?{name:esc(e.n),ic:EPIC_FR[e.ic]?'<img class="ic2" src="'+EPIC_FR[e.ic]+'" alt="">':(epImg(e,'ic2')||'')}:{name:'',ic:''}}      // the epic that is set: its name and its icon (when it has one yet)
+function brEnemy(P){if(P.one)return{name:P.cpE,ic:brImg(P.cpE)};if(P.pm)return{name:'Full city',ic:BRCITY};if(P.ren)return{name:'Renegades',ic:''};const e=epCur();return e?{name:esc(e.n),ic:EPIC_FR[e.ic]?'<img class="ic2" src="'+EPIC_FR[e.ic]+'" alt="">':(epImg(e,'ic2')||'')}:{name:'',ic:''}}      // the epic that is set: its name and its icon (when it has one yet)
 // o: we (our stack strikes), ourIc/ourName/ourSub/ourDead, enIc/enName/enSub/enDead, l2 (the damage line), l3 (the dev line)
 // the Random effects block of every battle report: the two buttons across the full width, the average number of double damage strikes and double strikes, and (after a roll) the rolled number against that average
 const brA=x=>Math.round(x).toString();      // whole numbers only
@@ -3180,12 +3186,14 @@ const MODEINFO={
   '3':['Sniper · 3-stack','You hit a weakened epic monster with the goal of maximizing damage. The mounted units have already been killed or significantly weakened. Stacks are slightly different from the 4-stack mode, to reflect that there are no mounted units and only 3 enemies.'],
   '6':['Sniper · 6-stack','You hit a weakened epic monster with the goal of maximizing damage. The mounted units have already been killed or significantly weakened. Stacks are slightly different from the 8-stack mode, to reflect that there are no mounted units and only 6 enemies.'],
   'kill':['Sniper \u00b7 Killshot','You finish off an epic monster. The calculator checks how much of the epic your army can still kill and sets everything up for that. The damage is a bit smaller than in the regular modes, but reviving and training cost much less, so this mode is very cost-effective.'],
-  'cp':['Pv1 · CP kill','You hit another player who has only one flying troop type in the city, and your army is strong enough to kill it quickly. The total damage to the enemy is smaller than in the CP death mode, but the cost of reviving and training is significantly lower, which makes this mode very cost-effective.'],
+  'cp':['Pv1 · CP kill','You hit another player who has only one troop type in the city (Choose enemy), and your army is strong enough to kill it quickly. The total damage to the enemy is smaller than in the CP death mode, but the cost of reviving and training is significantly lower, which makes this mode very cost-effective.'],
   'arena':['PvMany · Arena','The Lava rules (a fully equipped enemy city with 12 enemy stacks, 3 of each type, Specialists after the Guardsmen and the monsters, no limit for the monsters), but no mercenaries are used at all: only the Leadership army and the monsters.'],
   'lava':['PvMany · Lava','You hit another player who has every kind of troop in the city, with 12 enemy stacks (3 of each type), so it is a total battle. Stacks are created with the goal of maximizing damage, using the Specialists\' double damage. The mercenaries have no limit: they are not held below the army.'],
   'pm':['PvMany · Max damage','You hit another player who has every kind of troop in the city, so it is a total battle. Win or lose, stacks are created with the goal of maximizing damage, using the Specialists\' double damage.'],
-  'cpd':['Pv1 · CP death','You hit another player who has only one flying troop type in the city, but a very large one, and your army is not strong enough to kill it. Stacks are created with the goal of maximizing damage, using the Specialists\' double damage and the bonuses against flying enemies.']
+  'cpd':['Pv1 · CP death','You hit another player who has only one troop type in the city (Choose enemy), but a very large one, and your army is not strong enough to kill it. Stacks are created with the goal of maximizing damage, using the Specialists\' double damage and the bonuses against the enemy.']
 };
+const CPEN={G9F:'Corax II',S9F:'Royal Lion II',G9M:'Smiter II',S9M:'Whitemane II'};      // 26.11.3 the enemy of the CP modes (the user): G9 / S9, flying / mounted; the value of the Choose enemy box (cpEn)
+const cpEn=P=>TRN[P.cpE]||TRN['Corax II'],cpCi=P=>DEFCAT.indexOf(cpEn(P).cat);      // the chosen enemy troop and the index of its category in vs (melee, ranged, mounted, flying)
 const PVMODES=['cp','cpd','lava','arena','pvpmax','ren'];      // the modes of the Attack players view; every other mode belongs to Attack epic monsters
 let ATK='epics',LASTE={mode:'max',enemy:'4'},LASTP='cp';      // ATK = the view (stored in the tab, like the inputs; a new tab starts in Attack epic monsters). LASTE / LASTP = the last mode of each view, so switching back returns to it.
 function calc(){const t0=performance.now();clearTimeout(CALCT);syncDebug();try{calcRun()}finally{CALCMS=performance.now()-t0}}      // every calculation measures itself: the wait after typing follows it
@@ -3244,6 +3252,7 @@ function calcRun0(){
   document.querySelectorAll('.pb').forEach(b=>b.classList.toggle('on',TY.every(t=>v('bh_'+t)==+b.dataset.p&&v('bs_'+t)==+b.dataset.p)));
   document.querySelectorAll('.eb').forEach(b=>b.classList.toggle('on',!P.kill&&!P.ren&&!P.cp&&+b.dataset.e==P.enemy));
   document.querySelectorAll('.cm').forEach(b=>b.classList.toggle('on',(P.kill&&b.dataset.m=='kill')||(P.ren&&b.dataset.m=='ren')||(P.one&&!P.cpd&&b.dataset.m=='cp')||(P.one&&P.cpd&&b.dataset.m=='cpd')||(P.pm&&!P.lava&&b.dataset.m=='pvpmax')||(P.lava&&!P.arena&&b.dataset.m=='lava')||(P.arena&&b.dataset.m=='arena')));
+  {const cc=$('ccard'),k=$('cpEn')?$('cpEn').value:'',cb=$('cbtn');if(cc)cc.hidden=!P.one;if(cb&&P.one&&cb.dataset.k!==k){cb.dataset.k=k;const n=CPEN[k]||'Corax II';cb.innerHTML=(ICD[n]?'<img class="epi" src="'+ICD[n]+'" alt="">':'')+'<span class="epn" data-notr>'+esc(n)+'</span><span class="epc">\u25be</span>'}}      // 26.11.3 the Choose enemy card of the CP modes
   {const rc=$('rcard'),l=$('renLv')?$('renLv').value:'';if(rc)rc.hidden=!P.ren;const rb=$('rbtn');if(rb&&P.ren&&rb.dataset.k!==l){rb.dataset.k=l;rb.innerHTML=l&&RENREP[l]?renImg(l)+'<span class="epn">Renegades '+l+'</span><span class="epc">\u25be</span>':'<span class="epn">Choose level</span><span class="epc">\u25be</span>'}}      // 24.15.0 the Renegades level chooser (a card below the Attack mode, like the epic chooser)
   {const m=P.mon?null:MODEINFO[P.kill?'kill':P.arena?'arena':P.lava?'lava':P.pm?'pm':P.cpd?'cpd':P.cp?'cp':P.ren?'ren':String(P.enemy)],el=$('mdi');if(el){el.hidden=!m&&!pvOff;if(pvOff)el.innerHTML='<b>Attack players</b> - The PvP modes are switched off for now.';else if(m){const ik=({'4':'reg','8':'reg','3':'sn','6':'sn',kill:'sn',kill4:'sn',cp:'pv1',cpd:'pv1'})[P.kill?(P.kill4?'kill4':'kill'):P.pm?'pm':P.cpd?'cpd':P.cp?'cp':P.ren?'ren':String(P.enemy)]||'pvm',ic=document.querySelector('#mics [data-i="'+ik+'"] svg');el.innerHTML=(ic?ic.outerHTML:'')+'<span><b>'+m[0].replace(/^(Regular|Sniper|Pv1|PvMany) \u00b7 /,'')+'</b>'+''+' - '+m[1]+'</span>'}}}      // the explanation under the mode buttons (the tier tips under Tiers to use are fixed text, both are always shown)
   let RWB=null;if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'';if(l&&RENREP[l]){const ls=[...A,...Mo,...U.list],ge=renEngR(P,ls);if(RENREP[l].some(r=>renWallUnk(r)||renWallHP(r)>ge[0]))RWB=renWallVic(ls)}}      // 26.5.4 Renegades: when a wall of the level may stand (the engineers' 95 % low end falls short of it), the wall kills our biggest-health stack before the fight: the damage, the strikes and the Battle report are for the fight without it
@@ -3296,7 +3305,7 @@ function calcRun0(){
   {const rc=$('rtitle').closest('.card');if(rc)rc.querySelectorAll(':scope > #rsm,:scope > .ctl,:scope > #res').forEach(e=>e.classList.toggle('thd',THEOWAIT))}      // Leadership, Dominance and Authority all 0: nothing to show, the whole Result section is hidden
   const tgt=P.ren?renTarget():0,lvN=0;      // 14.19: Renegades with a Level: is the target reached?
   const kmb=x=>{let v=Math.abs(x),i=0;const up=t=>{if(t<=0)return 0;const p=Math.pow(10,Math.floor(Math.log10(t))-2);return Math.round(+(t/p).toFixed(6))*p};while(v>=1e3&&i<3){v/=1e3;i++}let c=i?up(v):Math.round(v);if(c>=1e3&&i<3){c=up(c/1e3);i++}return (x<0?'-':'')+(i?(+c.toPrecision(3)).toString()+'KMB'[i-1]:String(c))};      // 19.0.30: normal rounding to 3 digits: 1,900,949 -> 1.9M, 626,252 -> 626K, 42,300 -> 42.3K, 8,650 -> 8.65K, 999,999 -> 1M
-  const enTxt=P.one?'one flying enemy stack':P.lava?'12 enemy stacks (3 of each type)':P.enemy==4?'a full enemy stack (4)':P.enemy+' enemy stacks';
+  const enTxt=P.one?'one '+cpEn(P).cat.toLowerCase()+' enemy stack':P.lava?'12 enemy stacks (3 of each type)':P.enemy==4?'a full enemy stack (4)':P.enemy+' enemy stacks';
   const RZ=1.96,rg=(a,b)=>{const A=fmt(a).split(' '),B=fmt(b).split(' ');return A[1]==B[1]?A[0]+'\u2013'+B[0]+(B[1]?' '+B[1]:''):fmt(a)+' \u2013 '+fmt(b)};      // 19.0.16: a range, e.g. 4.90\u20135.30 T
   const RZD=P.ren?RZ99:RZ,dRange=sc.sd>0?[Math.max(0,sc.dmg-RZD*sc.sd),sc.dmg+RZD*sc.sd]:null,      // 26.2.17 Renegades: the 99 % range (the low end is the damage reached in 99 of 100 fights, the same as the Leadership cut and the level checks)
   hRange=sc.hsd>0?[Math.max(0,sc.hits-RZ*sc.hsd),sc.hits+RZ*sc.hsd]:null;
