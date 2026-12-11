@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.11.3';
+const APP_VERSION='26.11.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -736,16 +736,19 @@ function tabClick(e){
 // ---- export / import: every input of the open tab as a short text, and back. An import opens as a NEW tab: nothing that is already saved is overwritten ----
 // The text: a title line, then  key=value  pieces (one space between them). A box that holds the blank value (0) is left out, a number has no thousands commas, a space in a name is _ ; the key is short:
 // L Leadership, U Authority, D Dominance, F Food prod., R Revive, Tp Temple level (13.1; left out when it is 45), A Action; hG / sG = health / strength bonus of Guardsmen (S, M, E, and Gi El Dr Be Me Mo Ra Fl Ep Pl the same way), dGi = Double strike; T = the ticked tiers as ranges (E18S89G9M79 = E1 - E8, S8 S9, G9, M7 - M9), Tx = the tiers off inside a range (Tx=E5 : E5 off);
-// n = name, x = switched-off troops (3 characters each, see xcode), mo = attack mode (it gives the view: a players mode = Attack players, mon = Attack monsters, any other = Attack epic monsters), en = the enemy stacks (in the epics view), le / lp = the mode the other views return to. 26.11.2 only texts of this form are read (the user).
+// n = name, x = the troops whose on / off differs from a new tab, only the ones that can be used now (26.11.4: 2 characters each, see xcode; Grace is off in a new tab, so x with Grace's code turns her on), mo = attack mode (it gives the view: a players mode = Attack players, mon = Attack monsters, any other = Attack epic monsters), en = the enemy stacks (in the epics view), le / lp = the mode the other views return to. 26.11.2 only texts of this form are read (the user).
 const XMODES=['max','ren','lava','arena','pvpmax','cpd','cp','kill','kill4','mon'],XENEMY=['3','4','6','8'],XHEAD='Krappy Calculator',XFIX={capA:'L',capU:'U',capM:'D',foodP:'F',brkL:'BL',revm:'R',shw:'A',temple:'Tp',renLv:'Lv',epic:'E',cpEn:'C'},XSUF={Epic:'Ep',Players:'Pl',Giant:'Gi',Elemental:'El',Dragon:'Dr',Beast:'Be',Melee:'Me',Mounted:'Mo',Ranged:'Ra',Flying:'Fl',Scout:'Sc',EMH:'EM'};
 const xkey=id=>{const m=/^(bh|bs|dh)_(.+)$/.exec(id);return XFIX[id]||(m?{bh:'h',bs:'s',dh:'d'}[m[1]]+(XSUF[m[2]]||m[2]):id)};      // bh_G -> hG, bs_G -> sG, dh_Giant -> dGi, bs_Epic -> sEp
 const EPALIAS={Hermit:'Forest Blade','Forest Hermit':'Forest Blade'};      // 24.12.2 the epic renamed to its event name (the user; the squad is led by the Forest Hermit): an older tab or export with the old name still finds it
 const EPCODE={Doomtree:'dmt'};      // 26.9.4 an epic whose first 3 letters are taken (doo = Doomsday) gets its own code in the export
 const xep=n=>EPCODE[n]||String(n).slice(0,3).toLowerCase(),xepn=c=>{{const k=Object.keys(EPCODE).find(n=>EPCODE[n]===String(c).toLowerCase());if(k)return k}const e=EPICS.find(q=>q.n===c)||EPICS.find(q=>xep(q.n)==String(c).slice(0,3).toLowerCase());return e?e.n:c};      // 20.5.1: the epic in the export is its first 3 letters (arm = Armageddon/Basilisk); the full name of an older export is still read
 const xhash=q=>{let h=2166136261;for(let i=0;i<q.length;i++){h^=q.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h};
-const xcode=nm=>(xhash(nm)%46656).toString(36).padStart(3,'0');      // a troop (or mercenary) as 3 characters 0-9a-z: from its name, so it does not depend on the order of the tables; no two names of today share a code
-let XMAP=null;
-const xmap=()=>{if(XMAP)return XMAP;const m={};[...TR.map(t=>t.name),...MERC.map(q=>q[2]),...MERC_LATER.map(q=>q[2])].forEach(n=>{const c=xcode(n);if(m[c]&&m[c]!==n)console.warn('troop code clash',c,m[c],n);else m[c]=n});return XMAP=m};
+const XLIST="Spearman I|Rider I|Archer I|Spearman II|Rider II|Archer II|Spearman III|Rider III|Archer III|Spearman IV|Rider IV|Archer IV|Spearman V|Rider V|Archer V|Battle Griffin V|Heavy Halberdier VI|Mounted Knight VI|Heavy Arbalester VI|Battle Griffin VI|Heavy Halberdier VII|Mounted Knight VII|Heavy Arbalester VII|Battle Griffin VII|Punisher I|Smiter I|Purifier I|Corax I|Punisher II|Smiter II|Purifier II|Corax II|Swordsman I|Swordsman II|Swordsman III|Swordsman IV|Swordsman V|Lion Rider V|Deadshot V|Vulture V|Heavy Knight VI|Lion Rider VI|Deadshot VI|Vulture VI|Heavy Knight VII|Lion Rider VII|Deadshot VII|Vulture VII|Duelist I|Whitemane I|Legitimist I|Royal Lion I|Duelist II|Whitemane II|Legitimist II|Royal Lion II|Spy I|Spy II|Spy III|Spy IV|Spy V|Swift Jaeger VI|Swift Jaeger VII|Panoptic I|Panoptic II|Catapult I|Catapult II|Catapult III|Catapult IV|Catapult V|Siege Ballistae VI|Siege Ballistae VII|Josephine I|Josephine II|Stone Gargoyle|Water Elemental|Emerald Dragon|Battle Boar|Many-Armed Guardian|Ice Phoenix|Magic Dragon|Gorgon Medusa|Ettin|Flaming Centaur|Desert Vanquisher|Fearsome Manticore|Troll Rider|Ruby Golem|Crystal Dragon|Jungle Destroyer|Destructive Colossus|Wind Lord|Black Dragon|Ancient Terror|Kraken I|Fire Phoenix I|Devastator I|Trickster I|Kraken II|Fire Phoenix II|Devastator II|Trickster II|Ariel|Chitinous Defender Leader|Combat Anteater Leader|Grim Stalker Leader|Wasp-Man Leader|Highlander|Quicksand|Slavic Warrior|Superior Epic Monster Hunter|Elder Witch|Grove Warden|Warregal|Galloper|Grace|Jago|Pounder|Scarface|Demonic Salamander|Eternal Cannoneer|Warden|Wyvern|Arbalester VI|Chariot VI|Legionary VI|Sphynx VI|Chitinous Defender VI|Combat Anteater VI|Grim Stalker VI|Wasp-Man VI|Epic Monster Hunter VI|Grove Warden VI|Knight|Rhino Rider|Shedu|Trailseeker VI|Abomination|Archdemon|Bone Golem|Cursed Dendroid|Death Chariot|Ent|Cursed Dragon|Fire Lord|Golden Dragon|Jungle King|Life Dragon|Lightning Lord|Overlord|Sandworm|Sea Lord|Trailseeker VII|Arbalester VII|Chariot VII|Chitinous Defender VII|Combat Anteater VII|Grim Stalker VII|Legionary VII|Sphynx VII|Wasp-Man VII|Knight VII|Rhino Rider VII|Shedu VII|Epic Monster Hunter VII|Grove Warden VII".split('|');      // 26.11.4 the troop codes of the export (the user: 3 characters were too many): a troop's code is its place in this list, 2 characters 0-9a-z (up to 1,296 troops). The list only grows: a NEW troop or mercenary goes at the END, never in between, and no name is removed, so every code stays the same
+let XMAP=null,XIDX=null;
+const xidx=()=>{if(XIDX)return XIDX;const m={};XLIST.forEach((n,i)=>m[n]=i);[...TR.map(t=>t.name),...MERC.map(q=>q[2]),...MERC_LATER.map(q=>q[2])].forEach(n=>{if(m[n]==null){console.warn('troop missing in XLIST (add it at the end):',n);m[n]=XLIST.push(n)-1}});return XIDX=m};
+const xcode=nm=>{const i=xidx()[nm];return i==null?'':i.toString(36).padStart(2,'0')};
+const xmap=()=>{if(XMAP)return XMAP;const m={};Object.entries(xidx()).forEach(([n,i])=>m[i.toString(36).padStart(2,'0')]=n);return XMAP=m};
+const xAvail=d=>[...TR.filter(t=>d.chk['s'+t.cls+t.tier]).map(t=>t.name),...MERC.filter(mercOK).map(m=>m[2])];      // 26.11.4 the troops that can be on now (the user: the others are no option): the army troops of a ticked tier and the mercenaries offered (mercOK)
 let XPM=null,XTAB=null;      // the open panel: 'exp' (export), 'imp' (import) or null; XTAB = the tab an export was made in
 function exportText(){
   const d=snap(),t=['n='+tabs[active].name.replace(/ /g,'_')],num=id=>$(id).matches(NUMBOX),val=(id,x)=>num(id)?String(x).replace(/,/g,''):String(x);
@@ -753,7 +756,7 @@ function exportText(){
   let T='',TX='';for(const c of 'ESGM'){const on=[];for(let i=1;i<=9;i++)if(d.chk['s'+c+i])on.push(i);if(!on.length)continue;const a=on[0],b=on[on.length-1];let g='';for(let i=a+1;i<b;i++)if(!on.includes(i))g+=i;T+=c+a+(b>a?b:'');if(g)TX+=c+g}      // 26.11.1 the ticked tiers as ranges (the user): E18 = E1 - E8, M9 = M9 alone; a tier off inside a range goes to Tx (Tx=G5: G5 off)
   t.push('T='+T);if(TX)t.push('Tx='+TX);
   for(const [id,c] of Object.entries(d.chk))if(!/^s[ESGM]\d$/.test(id)&&c!==BLANK.chk[id])t.push(id+'='+(c?1:0));      // any other tick box (none now)
-  {const dx=BLANK.X||[];if(d.X.length!==dx.length||d.X.some(n=>!dx.includes(n)))t.push('x='+(d.X.length?d.X.map(xcode).join(''):'-'))}      // only when it differs from a new tab (x=- : nothing switched off)      // 3 characters per switched-off troop (the first versions wrote the names, they are still read)
+  {const dx=new Set(BLANK.X||[]),dif=xAvail(d).filter(n=>d.X.includes(n)!==dx.has(n)).map(xcode).filter(Boolean);if(dif.length)t.push('x='+dif.join(''))}      // 26.11.4 only the troops that can be on now and differ from a new tab      // only when it differs from a new tab (x=- : nothing switched off)      // 3 characters per switched-off troop (the first versions wrote the names, they are still read)
   if(d.mode!='max')t.push('mo='+d.mode);      // 26.11.2 the mode gives the view (no at)
   if(d.atk=='epics'&&d.enemy!='4')t.push('en='+d.enemy);      // 26.11.2 the enemy stacks only in the epics view (the others keep it in le)
   if(d.atk!='epics'&&(d.le.mode!='max'||d.le.enemy!='4'))t.push('le='+d.le.mode+':'+d.le.enemy);      // 26.11.1 le / lp = the mode each view returns to; in its own view it is the mode shown (mo, en), so it is left out
@@ -780,7 +783,7 @@ function parseKrappy(txt){      // the short text -> the same object the first (
     if(k=='n')r.name=w.replace(/_/g,' ');
     else if(k=='T'){const on=new Set();for(const g of w.matchAll(/([ESGM])(\d+)/g)){const q=g[2];for(let i=+q[0];i<=+q[q.length-1];i++)on.add('s'+g[1]+i)}Object.keys(BLANK.chk).forEach(id=>{if(/^s[ESGM]\d$/.test(id))r.chk[id]=on.has(id)})}      // 26.11.1 a range: E18 = E1 - E8, M9 = M9
     else if(k=='Tx')r.tx=w;      // 26.11.1 the tiers off inside a range
-    else if(k=='x')r.X=w=='-'?[]:(w.match(/.{3}/g)||[]).map(c=>xmap()[c]).filter(Boolean);      // codes (lower case and digits only) or, as before, names
+    else if(k=='x')r.xt=(w.match(/.{2}/g)||[]).map(c=>xmap()[c]).filter(Boolean);      // 26.11.4 the troops whose on / off differs from a new tab      // codes (lower case and digits only) or, as before, names
     else if(k=='mo')r.mode=w;
     else if(k=='en')r.enemy=w;
     else if(k=='lp')r.lp=w;
@@ -796,7 +799,7 @@ function parseKrappy(txt){      // the short text -> the same object the first (
 function importText(txt){
   const r=parseKrappy(txt);
   if(!r||!r.got)return{ok:false,msg:'No inputs found in the text.'};
-  const d=clone(BLANK),list=x=>x.filter(q=>typeof q=='string'&&q.length<=40).slice(0,300),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const d=clone(BLANK),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
   let n=0;
   for(const [id,val] of Object.entries(r.vals)){      // only the boxes this page has; a box the text lacks keeps the blank value (0)
     const el=$(id);if(!el||!own(BLANK.vals,id)||MODE_IDS.includes(id)||!(typeof val=='string'||typeof val=='number'))continue;
@@ -809,7 +812,7 @@ function importText(txt){
   }
   if(r.chk&&typeof r.chk=='object')for(const [id,c] of Object.entries(r.chk))if(own(BLANK.chk,id)&&typeof c=='boolean')d.chk[id]=c;
   d.O=[];for(const c of 'ESGM')for(let i=1;i<=9;i++)if(d.chk['s'+c+i])d.O.push(c+i);      // the kill order of the ticked tiers (the same as sync() builds it)
-  if(Array.isArray(r.X))d.X=list(r.X);d.S=[];
+  if(Array.isArray(r.xt))for(const n of r.xt.slice(0,300)){const i=d.X.indexOf(n);if(i<0)d.X.push(n);else d.X.splice(i,1)}d.S=[];      // 26.11.4 a new tab's on / off, turned the other way for every troop listed
   d.mode=XMODES.includes(r.mode)?r.mode:'max';d.enemy=XENEMY.includes(String(r.enemy))?String(r.enemy):'4';
   d.atk=PVMODES.includes(d.mode)?'players':d.mode=='mon'?'monsters':'epics';      // 26.11.2 the view from the mode
   d.le=r.le&&typeof r.le=='object'&&XMODES.includes(r.le.mode)&&XENEMY.includes(String(r.le.enemy))?{mode:r.le.mode,enemy:String(r.le.enemy)}:d.atk=='epics'&&!PVMODES.includes(d.mode)&&d.mode!='mon'?{mode:d.mode,enemy:d.enemy}:{mode:'max',enemy:'4'};
