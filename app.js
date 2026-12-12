@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.12.0';
+const APP_VERSION='26.12.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -50,7 +50,8 @@ const HELP_RATE='\u20ac25 / hour',HELP_URL='';
   check();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
 })();
-const $=id=>document.getElementById(id),v=id=>parseFloat(String($(id).value).replace(/,/g,''))||0;
+let VOV=null;      // 26.12.1 the values of another bonus set (Renegades): v() reads them instead of the boxes
+const $=id=>document.getElementById(id),v=id=>parseFloat(String(VOV&&id in VOV?VOV[id]:$(id).value).replace(/,/g,''))||0;
 // The number boxes (Leadership, Dominance, Authority, Food prod., the bonuses) show thousands separators: 1875508 -> 1,875,508. Only digits and one decimal point are kept; v() reads the box without the commas.
 const NUMBOX='input[inputmode=decimal]';
 function fmtInt(s){s=String(s).replace(/[^\d.]/g,'');const i=s.indexOf('.');let a=i<0?s:s.slice(0,i);const b=i<0?'':'.'+s.slice(i+1).replace(/\./g,'');a=a.replace(/^0+(?=\d)/,'');return a.replace(/\B(?=(\d{3})+(?!\d))/g,',')+b}
@@ -422,9 +423,12 @@ const RZ99=2.326,RZ90=1.2816;
 const renNst=r=>r.split(',').filter(x=>!renWallName(renUnit(x))).length;      // 26.5.29 the troop stacks of a scenario (the walls not counted)
 const renZ=r=>renNst(r)>=10?RZ99:RZ90;      // 26.5.29 the bad luck a scenario must be beaten with (the user): 99 % (1 in 100) for a city of 10 or more troop stacks, 90 % (1 in 10) for the others - their round 2 costs little
 const renLoZ=(x,r)=>x?Math.max(0,x.dmg-renZ(r)*x.sd):0;      // our low damage for that scenario (x: the estimate {dmg, sd})
-const renArmy=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=renWallVic(ls);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls),eng0:renEngLo(P,ls)}};
+const msRes=(Q,res)=>{const f=s=>{const t=tDef(s.name);if(!t)return s;const[mh,ms]=mults(t,Q);return{...s,hp:t.hp*mh,str:t.str*ms,f:vsFactor(t,Q),dh:dhf(t,Q)}};return{...res,A:res.A.map(f),Mo:res.Mo.map(f),U:{...res.U,list:res.U.list.map(f)}}};      // 26.12.1 the same army (units) with the values of another bonus set
+const renArmy=(P,res)=>{const a=renArmy1(P,res);if(P.sets&&P.sets.length)a.ms=P.sets.map((b,k)=>{const Q=msP(P,k);return renArmy1(Q,msRes(Q,res))});return a};      // 26.12.1 a.ms: the army in sets 2 - 4
+const renArmy1=(P,res)=>{const ls=[...res.A,...res.Mo,...res.U.list],od=[...res.st.so,...res.U.ord],big=renWallVic(ls);return{sc:score(P,ls,od),s2:score(P,ls.filter(s=>s!==big),od),eng:renEngDmg(P,ls),eng0:renEngLo(P,ls)}};
 const renWallVic=ls=>{const a=ls.filter(s=>s.n>0);return a.reduce((b,s)=>!b||s.n*s.hp>b.n*b.hp?s:b,null)};      // 26.5.35 the stack the standing walls kill before the battle, for the estimate: the healthiest (the battle rules: the walls' strike can kill any of our stacks unless the engineers left only a few hundred units - then their bonus against mounted decides, see renCityRun); 26.5.12 - 26.5.34: the healthiest mounted stack
-const renOkN=(l,a)=>(RENREP[l]||[]).filter(r=>renHP(r)<=renLoZ(!renWallUnk(r)&&renWallHP(r)<=a.eng0?a.sc:a.s2,r)).length;      // 26.5.29 each scenario with its own bad luck (renZ)      // 26.5.28 how many scenarios that is (the Tier check shows it)
+const renOkN=(l,a)=>a.ms&&a.ms.length?Math.min(renOkN1(l,a),...a.ms.map(x=>renOkN1(l,x))):renOkN1(l,a);      // 26.12.1 a city counts only when every bonus set beats it
+const renOkN1=(l,a)=>(RENREP[l]||[]).filter(r=>renHP(r)<=renLoZ(!renWallUnk(r)&&renWallHP(r)<=a.eng0?a.sc:a.s2,r)).length;      // 26.5.29 each scenario with its own bad luck (renZ)      // 26.5.28 how many scenarios that is (the Tier check shows it)
 const renOk=(l,a)=>renOkN(l,a)==(RENREP[l]||[]).length;      // 26.5.7 every scenario on its own: a scenario whose wall may stand (the engineers' 95 % low end falls short of it) is beaten by the army without our biggest stack (the wall kills it), the others by the whole army - 99 % bad luck      // 26.5.2 a wall counts as down only when the engineers' 99 % bad luck damage beats it
 const renWc=(l,a,d)=>(RENREP[l]||[]).filter(r=>!renWallUnk(r)&&renWallHP(r)<=d).length;      // in how many scenarios the walls fall with the damage d
 const renQ=(P,c)=>c==null?{...P}:typeof c=='object'?{...P,capA:c.c,renH:c.h}:{...P,capA:c};      // 26.9.2 the army to use: a Leadership (just enough) or the level of the head (the lowest tiers give way)
@@ -599,9 +603,23 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const clone=o=>JSON.parse(JSON.stringify(o));
 const MODE_IDS=['mode','enemy'],APP_IDS=['lang'];      // APP_IDS = settings of the whole app (the language): never stored in a tab and never changed by opening one
                        // the two hidden mode boxes are kept out of the input lists: the mode is stored in the tab as mode / enemy (see snap and load)
+// 26.12.1 the bonus sets of Renegades: BSETS[0] = set 1 (the boxes when it is picked), 1 - 3 = sets 2 - 4 (null: none); BACT = the set the bonus boxes show
+let BSETS=[null,null,null,null],BACT=0,BSID=null;
+const bsIds=()=>BSID||(BSID=[...document.querySelectorAll('input[id],select[id]')].map(e=>e.id).filter(id=>/^(bh|bs|dh|dd|ds)_/.test(id)));
+const bsRead=()=>{const o={};bsIds().forEach(id=>{o[id]=$(id).value});return o};
+const bsWrite=o=>{if(!o)return;bsIds().forEach(id=>{if(id in o){$(id).value=id.startsWith('dh_')?snapDH(o[id]):o[id]}});fmtAll()};
+const bsSync=()=>{if(BACT==0||BSETS[BACT])BSETS[BACT]=bsRead()};
+const bsN=()=>BSETS.slice(1).filter(Boolean).length;      // the extra sets
+const bsOn=()=>$('mode').value=='ren'&&ATK=='players';      // the sets count only in Renegades
+function bsGo(k,quiet){bsSync();if(k>0&&!BSETS[k])BSETS[k]={...BSETS[BACT]};BACT=k;bsWrite(BSETS[k]);if(!quiet){save();calc()}drawBS()}      // a new set starts as a copy of the one shown
+function bsDel(){if(!BACT)return;BSETS.splice(BACT,1);BSETS.push(null);BACT=0;bsWrite(BSETS[0]);save();calc();drawBS()}
+function drawBS(){const c=$('bscard');if(!c)return;const on=bsOn();c.hidden=!on;if(!on)return;const n=bsN();let h='';
+  for(let i=0;i<4;i++){const ex=i==0||!!BSETS[i];if(!ex&&i>n+1)continue;h+='<button type="button" class="tg bsb'+(i==BACT?' on':'')+(ex?'':' bsnw')+'" data-act="bset" data-k="'+i+'">'+(ex?'':'+ ')+'<span>Set</span> <span data-notr>'+(i+1)+'</span></button>'}
+  $('bsrow').innerHTML=h;const d=$('bsdel');if(d){d.hidden=!BACT;d.innerHTML='<span>Remove set</span> <span data-notr>'+(BACT+1)+'</span>'}}
 function snap(){
   const d={vals:{},chk:{},O:O.slice(),X:[...XS],S:SO.slice(),atk:ATK,mode:$('mode').value,enemy:$('enemy').value,le:{...LASTE},lp:LASTP,cmp:{...CMPV}};      // the Attack epic monsters / Attack players switch, the attack mode (4-stack, CP kill ...) and the last mode of each view belong to the tab
   document.querySelectorAll('input[id],select[id]').forEach(el=>{if(MODE_IDS.includes(el.id)||APP_IDS.includes(el.id))return;if(el.type=='checkbox')d.chk[el.id]=el.checked;else d.vals[el.id]=(el.value===''&&el.matches(NUMBOX))?'0':el.value});      // a box that is empty only while it is being typed in counts as 0
+  if(bsN()||BACT){bsSync();if(BACT&&BSETS[0])Object.assign(d.vals,BSETS[0]);d.bs=BSETS.slice(1).map(o=>o?{...o}:null)}      // 26.12.1 the boxes of the tab hold set 1; sets 2 - 4 beside them
   return d;
 }
 function load(d){
@@ -613,6 +631,7 @@ function load(d){
   ATK=d.atk=='players'||d.atk=='monsters'?d.atk:'epics';      // tabs saved before this existed open in Attack epic monsters, in the 4-stack mode
   $('mode').value=d.mode||'max';$('enemy').value=d.enemy||'4';LASTE=d.le?{...d.le}:{mode:'max',enemy:'4'};LASTP=d.lp||'cp';
   CMPV=d.cmp&&typeof d.cmp=='object'?{...d.cmp}:{};CMPK='';      // the units typed in Compare belong to the tab
+  BACT=0;BSETS=[bsRead(),...[0,1,2].map(i=>Array.isArray(d.bs)&&d.bs[i]&&typeof d.bs[i]=='object'?{...d.bs[i]}:null)];{const f=BSETS.slice(1).filter(Boolean);BSETS=[BSETS[0],...f,null,null,null].slice(0,4)}      // 26.12.1 a tab opens on set 1
 }
 function save(q){      // q = true: only store, do not schedule the account sync (the sync itself calls it so)
   if(!ready)return;
@@ -700,6 +719,8 @@ function tabClick(e){
     else if(k=='eopen'){EPM=true;drawEP()}
     else if(k=='mopen'){MOM=true;drawEP()}
     else if(k=='ropen'){RLM=true;drawEP()}
+    else if(k=='bset'){const i=+a.dataset.k;if(i>=0&&i<4&&i!=BACT)bsGo(i)}
+    else if(k=='bsdel')bsDel();
     else if(k=='copen'){CPM=true;drawEP()}
     else if(k=='cpick'){const s=$('cpEn');if(s&&CPEN[a.dataset.c]){s.value=a.dataset.c;SO=[];epShut();s.dispatchEvent(new Event('change',{bubbles:true}))}else epShut()}      // 26.11.3 a CP enemy is chosen
     else if(k=='rpick'){const s=$('renLv');if(s){s.value=a.dataset.l||'';epShut();s.dispatchEvent(new Event('change',{bubbles:true}))}else epShut()}      // 24.15.0 a Renegades level is chosen
@@ -753,6 +774,7 @@ let XPM=null,XTAB=null;      // the open panel: 'exp' (export), 'imp' (import) o
 function exportText(){
   const d=snap(),t=['n='+tabs[active].name.replace(/ /g,'_')],num=id=>$(id).matches(NUMBOX),val=(id,x)=>num(id)?String(x).replace(/,/g,''):String(x);
   for(const [id,x] of Object.entries(d.vals)){const w=id=='epic'?xep(x):val(id,x);if(w!==val(id,BLANK.vals[id]))t.push(xkey(id)+'='+w)}
+  if(Array.isArray(d.bs)&&d.bs.some(Boolean)){t.push('S='+(d.bs.filter(Boolean).length+1));d.bs.forEach((o,j)=>{if(o)bsIds().forEach(id=>{if(id in o&&String(o[id])!==String(d.vals[id]))t.push((j+2)+'.'+xkey(id)+'='+val(id,o[id]))})})}      // 26.12.1 the bonus sets: S = how many, 2.hG=... = what set 2 has other than set 1
   let T='',TX='';for(const c of 'ESGM'){const on=[];for(let i=1;i<=9;i++)if(d.chk['s'+c+i])on.push(i);if(!on.length)continue;const a=on[0],b=on[on.length-1];let g='';for(let i=a+1;i<b;i++)if(!on.includes(i))g+=i;T+=c+a+(b>a?b:'');if(g)TX+=c+g}      // 26.11.1 the ticked tiers as ranges (the user): E18 = E1 - E8, M9 = M9 alone; a tier off inside a range goes to Tx (Tx=G5: G5 off)
   t.push('T='+T);if(TX)t.push('Tx='+TX);
   for(const [id,c] of Object.entries(d.chk))if(!/^s[ESGM]\d$/.test(id)&&c!==BLANK.chk[id])t.push(id+'='+(c?1:0));      // any other tick box (none now)
@@ -782,7 +804,9 @@ function parseKrappy(txt){      // the short text -> the same object the first (
     const i=tk.indexOf('=');if(i<1)continue;const k=tk.slice(0,i),w=tk.slice(i+1);let ok=true;
     if(k=='n')r.name=w.replace(/_/g,' ');
     else if(k=='T'){const on=new Set();for(const g of w.matchAll(/([ESGM])(\d+)/g)){const q=g[2];for(let i=+q[0];i<=+q[q.length-1];i++)on.add('s'+g[1]+i)}Object.keys(BLANK.chk).forEach(id=>{if(/^s[ESGM]\d$/.test(id))r.chk[id]=on.has(id)})}      // 26.11.1 a range: E18 = E1 - E8, M9 = M9
-    else if(k=='Tx')r.tx=w;      // 26.11.1 the tiers off inside a range
+    else if(k=='Tx')r.tx=w;
+    else if(k=='S')r.bsN=Math.min(4,Math.max(1,parseInt(w)||1));      // 26.12.1 the bonus sets
+    else if(/^[2-4]\./.test(k)&&Object.prototype.hasOwnProperty.call(ids,k.slice(2))&&/^(bh|bs|dh|dd|ds)_/.test(ids[k.slice(2)]))((r.bsv=r.bsv||{})[k[0]]=r.bsv[k[0]]||{})[ids[k.slice(2)]]=w;      // 26.11.1 the tiers off inside a range
     else if(k=='x')r.xt=(w.match(/.{2}/g)||[]).map(c=>xmap()[c]).filter(Boolean);      // 26.11.4 the troops whose on / off differs from a new tab      // codes (lower case and digits only) or, as before, names
     else if(k=='mo')r.mode=w;
     else if(k=='en')r.enemy=w;
@@ -810,6 +834,7 @@ function importText(txt){
     else if(el.tagName=='SELECT'&&![...el.options].some(o=>o.value===x))continue;
     d.vals[id]=x;n++;
   }
+  if(r.bsN>1){d.bs=[null,null,null];for(let k=2;k<=r.bsN;k++){const o={};bsIds().forEach(id=>{o[id]=d.vals[id]});Object.entries((r.bsv||{})[k]||{}).forEach(([id,x])=>{const el=$(id);x=String(x).slice(0,30);o[id]=id.startsWith('dh_')?snapDH(x):el&&el.matches(NUMBOX)?fmtInt(x)||'0':x});d.bs[k-2]=o}}      // 26.12.1 sets 2 - 4: set 1 with what the text gives
   if(r.chk&&typeof r.chk=='object')for(const [id,c] of Object.entries(r.chk))if(own(BLANK.chk,id)&&typeof c=='boolean')d.chk[id]=c;
   d.O=[];for(const c of 'ESGM')for(let i=1;i<=9;i++)if(d.chk['s'+c+i])d.O.push(c+i);      // the kill order of the ticked tiers (the same as sync() builds it)
   if(Array.isArray(r.xt))for(const n of r.xt.slice(0,300)){const i=d.X.indexOf(n);if(i<0)d.X.push(n);else d.X.splice(i,1)}d.S=[];      // 26.11.4 a new tab's on / off, turned the other way for every troop listed
@@ -853,7 +878,7 @@ async function ocrRead(file,prog){await ocrLoad();
 function ocrClean(raw){
   const keys={},num={};      // canonical keys; num = the keys of number boxes
   Object.keys(BLANK.vals).forEach(id=>{const k=xkey(id);keys[k]=1;if($(id)&&$(id).matches(NUMBOX))num[k]=1});
-  ['n','T','Tx','x','mo','en','le','lp',...Object.keys(BLANK.chk).filter(k=>!/^s[ESGM]\d$/.test(k))].forEach(k=>keys[k]=1);
+  ['n','T','Tx','S','x','mo','en','le','lp',...Object.keys(BLANK.chk).filter(k=>!/^s[ESGM]\d$/.test(k))].forEach(k=>keys[k]=1);
   const low={};Object.keys(keys).forEach(k=>(low[k.toLowerCase()]=low[k.toLowerCase()]||[]).push(k));
   const canon=k=>keys[k]?k:(low[k.toLowerCase()]&&low[k.toLowerCase()].length==1?low[k.toLowerCase()][0]:null);
   let t=String(raw||'');const m=t.search(/k\w{0,2}appy\s*c\w{0,3}[il1]cul\w{2,4}/i),m2=m<0?t.search(/alculator/i):m;
@@ -861,11 +886,11 @@ function ocrClean(raw){
   const out=[],bad=[],drop=[];
   for(const tk of t.match(/\S+/g)||[]){
     const i=tk.indexOf('=');if(i<1)continue;
-    const k0=tk.slice(0,i).replace(/^[^A-Za-z]+/,''),k=canon(k0);let w=tk.slice(i+1).replace(/[|\[\]{}()<>,;:]+$/,'');
+    const kr=tk.slice(0,i),mp=kr.match(/^([2-4])[.,](.+)$/),k0=(mp?mp[2]:kr).replace(/^[^A-Za-z]+/,''),k=canon(k0);      // 26.12.1 2.hG: a bonus of set 2let w=tk.slice(i+1).replace(/[|\[\]{}()<>,;:]+$/,'');
     if(!k){drop.push(tk);continue}
     if(num[k]){const f=w.replace(/[Oo]/g,'0').replace(/[lI|!]/g,'1').replace(/[Ss]/g,'5').replace(/B/g,'8').replace(/[^0-9.]/g,'');if(/^\d+(\.\d+)?$/.test(f)){if(f!==w)bad.push(k+'='+f+' (read as '+w+')');w=f}else bad.push(tk)}
     else if(k=='T'||k=='Tx'){const f=w.toUpperCase().replace(/[^ESGM1-9]/g,'');if(!/^([ESGM][1-9]+)+$/.test(f))bad.push(tk);w=f||w}
-    out.push(k+'='+w)}
+    out.push((mp?mp[1]+'.':'')+k+'='+w)}
   return{text:'Krappy Calculator v'+(ver||APP_VERSION.split('.').slice(0,2).join('.'))+'\n'+out.join(' ')+'\n',n:out.length,bad,drop}}
 async function xShot(file){
   const msg=t=>{const e=$('xmsg');if(e)e.textContent=t},box=$('xt');
@@ -1204,7 +1229,7 @@ function drawEP(){
     mIn('#epp',was);return}
   if(RLM){const cur=$('renLv')?$('renLv').value:'',f=x=>(x/1e9).toFixed(2),rec=renRec();      // 24.15.0 the Renegades level chooser: the same window as the epic chooser - the picture, the level and the range of the enemy's total health, then a line and how many scenarios have how many troop stacks; the recommended level (our lowest damage beats its strongest scenario) is marked
     p.innerHTML='<div class="amh"><div class="amt">Choose the Renegades level</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div>'+(REND?'<div class="rld"><span>Damage, wall down</span><b>'+f(REND[0])+' \u2013 '+f(REND[1])+' B</b>'+(REN2?'<span>Damage, wall up</span><b>'+f(REN2[0])+' \u2013 '+f(REN2[1])+' B</b>':'')+'</div>':'')+'<div class="epl"><button type="button" data-act="rpick" data-l=""'+(cur?'':' class="on"')+'><span>None</span></button>'
-      +Object.keys(RENREP).map(l=>{const r=renRange(l);if(!r)return '<button type="button" data-act="rpick" data-l="'+l+'" class="rlv'+(l==cur?' on':'')+'"><span class="rlt">'+renImg(l)+'<span class="rln"><span class="epn">Renegades '+l+'</span><small>Not known yet.</small></span><span class="rlr rlb">Work in progress</span></span></button>';return '<button type="button" data-act="rpick" data-l="'+l+'" class="rlv'+(l==cur?' on':'')+'"><span class="rlt">'+renImg(l)+'<span class="rln"><span class="epn">Renegades '+l+'</span><small class="rlhs"><span>'+RHEART+renHr(r,2)+'</span>'+(renSil(l)!=null?'<span class="rlsv">'+rCoin()+'<span data-notr>'+(s=>{if(s.lo==s.hi)return silF(s.lo);const A=silF(s.lo),B=silF(s.hi),u=x=>x.replace(/[\d.]/g,'');return (u(A)==u(B)?A.slice(0,A.length-u(A).length):A)+' \u2013 '+B})(renSilR(l))+'</span>'+(renSilR(l).lo<renSilR(l).hi?'<span class="rlav" data-notr>\u2300\u2009'+silF(renSil(l))+'</span>':'')+'</span>':'')+'</small>'+'</span>'+(l==rec?'<span class="rlr">Recommended</span>':renDone(l)?'':'<span class="rlr rlb">Work in progress</span>')+'</span><hr class="rlh">'+(REND?'<span class="rlp"><span class="rlr rlb">Troops '+renBeat(l)+' / '+RENREP[l].length+'</span>'+(w=>'<span class="rlr rlb">Wall '+w.k+' / '+w.n+'</span>')(renWalls(l,RENCH.length?renBest(l).eng0:RENG))+'</span>':'')+'<small class="rls"><span class="rlas">\u2300 '+(st=>+(st.reduce((q,[n,c])=>q+n*c,0)/st.reduce((q,[n,c])=>q+c,0)).toFixed(1))(renStk(l))+' stacks</span> \u00b7 '+renStk(l).map(([n,c])=>'<span>'+c+'\u00d7 '+n+' stacks</span>').join('; ')+'</small></button>'}).join('')+'</div>';
+      +Object.keys(RENREP).map(l=>{const r=renRange(l);if(!r)return '<button type="button" data-act="rpick" data-l="'+l+'" class="rlv'+(l==cur?' on':'')+'"><span class="rlt">'+renImg(l)+'<span class="rln"><span class="epn">Renegades '+l+'</span><small>Not known yet.</small></span><span class="rlr rlb">Work in progress</span></span></button>';return '<button type="button" data-act="rpick" data-l="'+l+'" class="rlv'+(l==cur?' on':'')+'"><span class="rlt">'+renImg(l)+'<span class="rln"><span class="epn">Renegades '+l+'</span><small class="rlhs"><span>'+RHEART+renHr(r,2)+'</span>'+(renSil(l)!=null?'<span class="rlsv">'+rCoin()+'<span data-notr>'+(s=>{if(s.lo==s.hi)return silF(s.lo);const A=silF(s.lo),B=silF(s.hi),u=x=>x.replace(/[\d.]/g,'');return (u(A)==u(B)?A.slice(0,A.length-u(A).length):A)+' \u2013 '+B})(renSilR(l))+'</span>'+(renSilR(l).lo<renSilR(l).hi?'<span class="rlav" data-notr>\u2300\u2009'+silF(renSil(l))+'</span>':'')+'</span>':'')+'</small>'+'</span>'+(l==rec?'<span class="rlr">Recommended</span>':renDone(l)?'':'<span class="rlr rlb">Work in progress</span>')+'</span><hr class="rlh">'+(REND?'<span class="rlp"><span class="rlr rlb">Troops '+renBeat(l)+' / '+RENREP[l].length+'</span>'+(w=>'<span class="rlr rlb">Wall '+w.k+' / '+w.n+'</span>')(renWalls(l,RENCH.length?(a=>Math.min(a.eng0,...(a.ms||[]).map(x=>x.eng0)))(renBest(l)):RENG))+'</span>':'')+'<small class="rls"><span class="rlas">\u2300 '+(st=>+(st.reduce((q,[n,c])=>q+n*c,0)/st.reduce((q,[n,c])=>q+c,0)).toFixed(1))(renStk(l))+' stacks</span> \u00b7 '+renStk(l).map(([n,c])=>'<span>'+c+'\u00d7 '+n+' stacks</span>').join('; ')+'</small></button>'}).join('')+'</div>';
     mIn('#epp',was);return}
   if(CPM){const cur=$('cpEn').value||'G9F',ic=n=>ICD[n]?'<img class="epi" src="'+ICD[n]+'" alt="">':'<span class="epi epe"></span>';      // 26.11.3 the CP enemy chooser: the same window as the epic chooser
     p.innerHTML='<div class="amh"><div class="amt">Choose the enemy</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div><div class="epl">'+Object.entries(CPEN).map(([k,n])=>'<button type="button" data-act="cpick" data-c="'+k+'"'+(k==cur?' class="on"':'')+'>'+ic(n)+'<span class="epn" data-notr>'+esc(n)+'</span><small><span data-notr>'+k.slice(0,2)+'</span> \u00b7 <span>'+TRN[n].cat+'</span></small></button>').join('')+'</div>';
@@ -1276,11 +1301,19 @@ window.addEventListener('online',()=>{lsPull();syncNow()});
 const DISP=['Flying','Mounted','Ranged','Melee'];
 const fmt=x=>x>=1e12?(x/1e12).toFixed(2)+' T':x>=1e9?(x/1e9).toFixed(2)+' B':x>=1e6?(x/1e6).toFixed(2)+' M':Math.round(x).toLocaleString();
 // ---- settings, read once per calculation ----
+// 26.12.1 Renegades with bonus sets (the user): ONE army for every set. Set 1 sizes it (P); P.sets holds the bonus values of sets 2 - 4 (only the bonus keys); msP builds the settings of one of them
+const bsPick=q=>{const o={};for(const k in q)if(/^(h|s|dh|dd|ds)[A-Z]/.test(k)||k=='minH'||k=='minS')o[k]=q[k];return o};
+const msP=(P,k)=>({...P,...P.sets[k],sets:null});
 function getP(){
+  if(!bsOn()||!bsN()){if(BACT)bsGo(0,true);return getP0()}
+  bsSync();VOV=BACT?BSETS[0]:null;let p;try{p=getP0()}finally{VOV=null}
+  p.sets=BSETS.slice(1).filter(Boolean).map(o=>{VOV=o;try{return bsPick(getP0())}finally{VOV=null}});
+  return p}
+function getP0(){
   if($('mode').value=='maxl')$('mode').value='max';   // the near-maximum modes were removed (old saved tabs)
   const p={d:0,kill:$('mode').value=='kill'||$('mode').value=='kill4',kill4:$('mode').value=='kill4'||($('mode').value=='kill'&&KAUTO4),raid:!!(epCur()||{}).raid,ren:$('mode').value=='ren',capA:v('capA'),capM:v('capM'),capU:v('capU'),enemy:enemyNow(),cat:DEFCAT.slice()};
   ['G','S','M','E','Epic','Players','Giant','Elemental','Dragon','Beast','Melee','Mounted','Ranged','Flying','Scout','EMH'].forEach(k=>{p['h'+k]=$('bh_'+k)?v('bh_'+k):0;p['s'+k]=$('bs_'+k)?v('bs_'+k):0});
-  ['Giant','Elemental','Dragon','Beast'].forEach(k=>{p['dh'+k]=$('dh_'+k)?snapDH($('dh_'+k).value):0});
+  ['Giant','Elemental','Dragon','Beast'].forEach(k=>{const id='dh_'+k;p['dh'+k]=$(id)?snapDH(VOV&&id in VOV?VOV[id]:$(id).value):0});
   p.mon=$('mode').value=='mon';p.monN=$('monster')?$('monster').value:MONSTERS[0].n;      // 22.8 Attack monsters: the plain monster (Elven Citadel ...): no bonus against epics, none against players
   p.arena=$('mode').value=='arena';      // 23.3.27 Arena: Lava without any mercenary
   if(p.arena)p.capU=0;
@@ -1318,6 +1351,7 @@ function vsRatio(t,P){if(P.one)return(t.vs[cpCi(P)]||0)+(t.vt&&t.vt[cpEn(P).type
 // Compared with the same stack without its bonus that is a factor of 1 + bonus / (your strength multiplier), e.g. 1 + 6.67/101.51 = 1.0657.
 function vsFactor(t,P){return (P.pvp&&t.cls=='S'&&t.cat!='Scout'?2:1)*(1+vsRatio(t,P)/mults(t,P)[2])}      // PvP: a Specialist deals DOUBLE: damage = base x 2 x (multiplier + squad bonus), the squad bonus is doubled too (the user, 2026-10-27; was: not doubled)
 const TRN={};TR.forEach(t=>TRN[t.name]=t);
+let TDM=null;const tDef=n=>TRN[n]||(TDM||(TDM=Object.fromEntries(MT_ALL.map(t=>[t.name,t]))))[n];      // 26.12.1 a troop or a mercenary by its name
 // TARGET ORDER. ONE ranking value for every mode: the damage a stack of EQUAL health deals per strike
 //   = (strength per health) x (1 + your bonus against this enemy, added into the strength pool) x (1 + Double strike).
 // Strength per health is the strength multiplier divided by the health multiplier (Beast army units carry +Beast health, so they hit a little
@@ -2044,14 +2078,14 @@ function allocWhole(P,live){                         // Killshot: the exact solu
   if(ok)topUp(live,Mo,P.capM);        // ... and the Dominance
   return{A,Mo};
 }
-function topUpRen(head,buf,rest,cap,engs=[],bOK=null){      // Renegades: the leftover goes to the stack furthest below the level that may take a unit. A stack of the ordered head stays strictly below the one before it in health AND strength; a stack of the buffer zone stays below the last of the 16 in health AND strength (no rule between the buffer stacks); a stack of the block stays below the whole buffer zone in health and below the last of the 16 in strength (14.16)
+function topUpRen(head,buf,rest,cap,engs=[],bOK=null,msOK=null){      // 26.12.1 msOK: the unit just added keeps every bonus set in order (else it is taken back and the stack takes no more)      // Renegades: the leftover goes to the stack furthest below the level that may take a unit. A stack of the ordered head stays strictly below the one before it in health AND strength; a stack of the buffer zone stays below the last of the 16 in health AND strength (no rule between the buffer stacks); a stack of the block stays below the whole buffer zone in health and below the last of the 16 in strength (14.16)
   const A=[...head,...buf,...rest];let left=cap-usedOf(A);
   if(!(left>0))return;
   const hs=head.filter(s=>s.n>0),bs=buf.filter(s=>s.n>0),rs=rest.filter(s=>s.n>0);
   if(!hs.length&&!bs.length&&!rs.length)return;
   const eng=x=>{const q=TRN[x.name];return !!q&&q.cls=='E'},eLive=engs.filter(s=>s.n>0),ePrev=s=>{const i=eLive.indexOf(s);return i>0?eLive[i-1]:null};      // 26.5.39 the engineers' total strength falls with the tier
   const ok=(s,k)=>{
-    if(s.cost>left||!(s.hp>0))return false;
+    if(s.cost>left||!(s.hp>0)||s.noTop)return false;
     {const pe=ePrev(s);if(pe&&tot(s.n+1,s.str)>=tot(pe.n,pe.str))return false}
     const l16=hs.length?hs[hs.length-1]:null,sR=i=>{for(let j=i-1;j>=0;j--)if(!eng(hs[j]))return hs[j];return null},l16s=sR(hs.length);      // 26.9.3 the strength reference: the last soldier stack before (an engineer is none)
     if(k=='h'){const p=s.i16>0?hs[s.i16-1]:null,ps=sR(s.i16);return !p||(tot(s.n+1,s.hp)<tot(p.n,p.hp)&&(!ps||tot(s.n+1,s.str)<tot(ps.n,ps.str)))}
@@ -2059,14 +2093,16 @@ function topUpRen(head,buf,rest,cap,engs=[],bOK=null){      // Renegades: the le
     if(LO===null)LO=bs.length?Math.min(...bs.map(x=>tot(x.n,x.hp))):l16?tot(l16.n,l16.hp):Infinity;      // the block: below the smallest stack of the buffer zone (below the last ordered stack when there is none) in health; 26.9.1 once a step
     return tot(s.n+1,s.hp)<LO&&(!l16s||tot(s.n+1,s.str)<tot(l16s.n,l16s.str))};
   let LO=null;
-  hs.forEach((s,k)=>s.i16=k);
+  hs.forEach((s,k)=>s.i16=k);[...hs,...bs,...rs].forEach(s=>{s.noTop=false});if(msOK&&msOK.reset)msOK.reset();
   for(let g=0;g<500000;g++){
     let b=null,br=Infinity;LO=null;
     hs.forEach(s=>{const r=s.n*s.hp;if(r<br&&ok(s,'h')){br=r;b=s}});
     bs.forEach(s=>{const r=s.n*s.hp;if(r<br&&ok(s,'b')){br=r;b=s}});
     rs.forEach(s=>{const r=s.n*s.hp;if(r<br&&ok(s,'r')){br=r;b=s}});
     if(!b)break;
-    b.n++;left-=b.cost;
+    b.n++;if(msOK&&!msOK(b)){b.n--;b.noTop=true;continue}left-=b.cost;if(msOK){const cl=x=>(TRN[x.name]||{}).cls,fr=L=>L.forEach(x=>{x.noTop=false});      // a stack that grew frees only the ones it is a reference for
+      if(hs.includes(b))fr([...hs,...bs,...rs]);else{if(bs.includes(b))fr([...rs,...bs.filter(x=>cl(x)=='S'&&x.cat=='Mounted')]);if(cl(b)=='S'&&rs.includes(b))fr(rs.filter(x=>cl(x)=='S'));if(cl(b)=='E')fr([...hs,...bs,...rs].filter(x=>cl(x)=='E'))}
+      if(msOK.reset)msOK.reset()}      // a stack that grew may give room to one that could not
   }
 }
 function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): the ordered head (12 stacks since 14.24) stands alone like in every mode - the total health AND the total strength fall along the order, each at least 1 below the stack before. The buffer zone behind them (the engineers and 4 stacks of the next tier) has no rule inside, every stack of it is below the last of the 16 in health AND strength. The block behind it (the rest of the Leadership, the monsters, the mercenaries) is below the buffer zone in health and below the last of the 16 in strength; the common level goes up until the Leadership is used
@@ -2088,6 +2124,42 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     let ref=mn(buf);if(!isFinite(ref))ref=mn(head);if(!isFinite(ref))return;
     const tiers=[...new Set(rest.filter(s=>s.n>0&&isS(s)).map(s=>TRN[s.name].tier))].sort((a,b)=>b-a);
     for(const t of tiers){const L=rest.filter(s=>s.n>0&&isS(s)&&TRN[s.name].tier==t);L.forEach(s=>{if(dl(s)>=ref)s.n=Math.max(0,Math.ceil(ref/dkf(s)/s.str)-1)});const m=mn(L);if(isFinite(m))ref=Math.min(ref,m)}};
+  const KS=P.sets||[],K=KS.length,KK=[...Array(K+1).keys()];      // 26.12.1 the bonus sets (set 1 = k 0): every rule below holds in every set
+  if(K){const PK=KS.map((b,k)=>msP(P,k)),dq=(t,q)=>t&&t.cls?(P.pvp&&t.cls=='S'&&t.cat!='Scout'?2:1)*(1+((t.vt||{}).Human||0)/mults(t,q)[1]):1;
+    [...A,...Mo].forEach(s=>{const t=tDef(s.name);s.hk=[s.hp,...PK.map(q=>t.hp*mults(t,q)[0])];s.sk=[s.str,...PK.map(q=>t.str*mults(t,q)[1])];s.dk=[dkf(s),...PK.map(q=>dq(TRN[s.name],q))]})}
+  const msH=(s,L)=>{if(KK.some(k=>tot(s.n,s.hk[k])>=L[k]))s.n=Math.min(s.n,...KK.map(k=>fitN(L[k]-1,s.hk[k])))},msS=(s,L)=>{if(KK.some(k=>tot(s.n,s.sk[k])>=L[k]))s.n=Math.min(s.n,...KK.map(k=>fitN(L[k]-1,s.sk[k])))},
+    msD=(s,L)=>{KK.forEach(k=>{if(isFinite(L[k])&&s.n>0&&tot(s.n,s.sk[k])*s.dk[k]>=L[k])s.n=Math.max(0,Math.min(s.n,Math.ceil(L[k]/s.dk[k]/s.sk[k])-1))})},
+    isSp=s=>spx(s)==2&&TRN[s.name]&&TRN[s.name].cls=='S',mdl=(L,f=()=>true)=>KK.map(k=>{let m=Infinity;L.forEach(s=>{if(s.n>0&&f(s)){const v=tot(s.n,s.sk[k])*s.dk[k];if(v<m)m=v}});return m}),
+    msRefs=()=>{const lh=head.filter(s=>s.n>0),l=lh[lh.length-1],ls=lh.filter(s=>!isE(s)).pop(),H=KK.map(k=>l?tot(l.n,l.hk[k]):Infinity),S=KK.map(k=>ls?tot(ls.n,ls.sk[k]):Infinity),b=buf.filter(s=>s.n>0);return{H,S,LB:KK.map(k=>b.length?Math.min(...b.map(s=>tot(s.n,s.hk[k]))):H[k])}};
+  let MC=null;      // 26.12.1 the leftover: the references of the order, taken while no unit is on trial (a stack is never its own reference)
+  const msOk=b=>{      // the unit just added to b keeps b in order in every set (a stack that grows only gives the ones behind it more room, so b alone is checked)
+    if(!MC){const R=msRefs(),bS=(()=>{let r=mdl(buf,isSp);return r.some(isFinite)?r:mdl(head,isSp)})(),tm={};rest.forEach(x=>{if(x.n>0&&isSp(x)){const t=TRN[x.name].tier;tm[t]=tm[t]||[];tm[t].push(x)}});
+      MC={R,hd:{1:mdl(head,h=>!isE(h)&&spx(h)==1),2:mdl(head,h=>!isE(h)&&spx(h)==2)},bn:mdl(buf,x=>isSp(x)&&x.cat!='Mounted'),bS,tm:Object.fromEntries(Object.entries(tm).map(([t,L])=>[t,mdl(L)]))}}
+    const lt=(x,L,key)=>KK.every(k=>tot(x.n,x[key][k])<L[k]),dl=(x,k)=>tot(x.n,x.sk[k])*x.dk[k],R=MC.R;
+    if(isE(b)){const i=engs.indexOf(b);for(let j=i-1;j>=0;j--)if(engs[j].n>0){if(!lt(b,KK.map(k=>tot(engs[j].n,engs[j].sk[k])),'sk'))return false;break}}
+    const hi=head.indexOf(b);
+    if(hi>=0){for(let j=hi-1;j>=0;j--)if(head[j].n>0){if(!lt(b,KK.map(k=>tot(head[j].n,head[j].hk[k])),'hk'))return false;break}
+      for(let j=hi-1;j>=0;j--)if(head[j].n>0&&!isE(head[j])){if(!lt(b,KK.map(k=>tot(head[j].n,head[j].sk[k])),'sk'))return false;break}
+      return true}
+    if(buf.includes(b)){if(!lt(b,R.H,'hk')||!lt(b,R.S,'sk'))return false;const m=MC.hd[spx(b)];if(KK.some(k=>dl(b,k)>=m[k]))return false;
+      if(isSp(b)&&b.cat=='Mounted'&&KK.some(k=>dl(b,k)>=MC.bn[k]))return false;return true}
+    if(!lt(b,R.LB,'hk')||!lt(b,R.S,'sk'))return false;
+    if(isSp(b)){const t=TRN[b.name].tier;if(KK.some(k=>{let m=MC.bS[k];for(const u in MC.tm)if(+u>t)m=Math.min(m,MC.tm[u][k]);return dl(b,k)>=m}))return false}
+    return true};
+  msOk.reset=()=>{MC=null};
+  const msFix=withMo=>{if(!K)return;      // 26.12.1 the rules of the order in every set (each only lowers a stack, so one pass along the order does it; again while anything changes)
+    for(let pass=0;pass<8;pass++){const was=[...A,...Mo].map(s=>s.n).join(',');
+      let LH=KK.map(()=>Infinity),LT=KK.map(()=>Infinity);
+      head.forEach(s=>{if(!(s.n>0))return;msH(s,LH);msS(s,LT);if(s.n>0){LH=KK.map(k=>tot(s.n,s.hk[k]));if(!isE(s))LT=KK.map(k=>tot(s.n,s.sk[k]))}});      // the head: below the stack before (health), below the last soldier stack before (strength)
+      let R=msRefs();
+      buf.forEach(s=>{if(!(s.n>0))return;msH(s,R.H);msS(s,R.S);msD(s,mdl(head,h=>!isE(h)&&spx(h)==spx(s)))});      // the buffer zone: below the last head stack, less deadly than the head
+      {const m=mdl(buf,x=>isSp(x)&&x.cat!='Mounted');buf.forEach(s=>{if(s.n>0&&isSp(s)&&s.cat=='Mounted')msD(s,m)})}      // its mounted Specialists below its other Specialists
+      R=msRefs();
+      [...rest,...(withMo?Mo:[])].forEach(s=>{if(!(s.n>0))return;msH(s,R.LB);msS(s,R.S)});      // the block: below the buffer zone (health) and the last soldier stack of the head (strength)
+      {let ref=mdl(buf,isSp);if(!ref.some(isFinite))ref=mdl(head,isSp);const ts=[...new Set(rest.filter(s=>s.n>0&&isSp(s)).map(s=>TRN[s.name].tier))].sort((a,b)=>b-a);
+        for(const t of ts){const L=rest.filter(s=>s.n>0&&isSp(s)&&TRN[s.name].tier==t);L.forEach(s=>msD(s,ref));const m=mdl(L);ref=ref.map((x,k)=>Math.min(x,m[k]))}}      // the block's Specialists: less deadly than the buffer zone and every higher tier of the block
+      {let pv=null;engs.forEach(s=>{if(!(s.n>0))return;if(pv)msS(s,KK.map(k=>tot(pv.n,pv.sk[k])));if(s.n>0)pv=s})}      // the engineers' strength falls with the tier
+      if([...A,...Mo].map(s=>s.n).join(',')===was)break}};
   const engs=A.filter(s=>{const q=TRN[s.name];return q&&q.cls=='E'}).sort((x,y)=>TRN[y.name].tier-TRN[x.name].tier),engChain=()=>{let pv=null;engs.forEach(s=>{if(!(s.n>0))return;if(pv&&tot(s.n,s.str)>=tot(pv.n,pv.str))s.n=fitN(tot(pv.n,pv.str)-1,s.str);if(s.n>0)pv=s})};      // 26.5.39 the engineers of the Leadership: the total strength falls with the tier (E9, E8 ... E1), at least one unit step, so they strike the walls in that order (the user: no gain, no loss, more practical)
   const run=x=>{
     A.forEach(s=>{s.n=Math.floor(x*s.w/s.hp)});chainT(head,isE);
@@ -2098,6 +2170,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     if(isFinite(S))rest.forEach(s=>{if(tot(s.n,s.str)>=S)s.n=fitN(S-1,s.str)});
     chainD();
     engChain();
+    msFix();      // 26.12.1
     return usedOf(A)};
   let lv0=null;
   const cutRen=()=>{      // 26.9.2 the level P.renH does not fit the Leadership: the lowest tiers give way (the user: strong enough army with the best troops; the lower tiers make the stacks smaller, partial stacks too) - tier by tier from the lowest, all soldier stacks of a tier cut by the same share (a partial tier), the engineers stay
@@ -2107,20 +2180,21 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
     for(const t of tiers){if(!(ex>0))break;const L=rest.filter(s=>s.n>0&&sol(s)&&TRN[s.name].tier==t),Lt=L.reduce((q,s)=>q+s.n*s.cost,0);
       if(Lt<=ex){L.forEach(s=>{s.n=0});ex-=Lt}else{const f=1-ex/Lt;L.forEach(s=>{s.n=Math.floor(s.n*f)});ex=usedOf(A)-P.capA}}
     for(const L of [buf.filter(sol),head])for(let i=L.length-1;i>=0&&ex>0;i--){const s=L[i];if(!(s.n>0))continue;const k=Math.min(s.n,Math.ceil(ex/s.cost));s.n-=k;ex-=k*s.cost}};      // still over (a level far too high): the buffer zone, then the head, from the back
-  if(X0>0&&P.renH>0){run(P.renH);{const r=rest.filter(s=>s.n>0);lv0=r.length?Math.min(...r.map(s=>tot(s.n,s.hp))):lowBuf()-1}cutRen()}
+  if(X0>0&&P.renH>0){run(P.renH);{const r=rest.filter(s=>s.n>0);lv0=r.length?Math.min(...r.map(s=>tot(s.n,s.hp))):lowBuf()-1}cutRen();msFix()}
   else if(X0>0){      // the highest level the rules and the budget allow (the cuts of the strength rule free Leadership; the level goes up until it is used)
     let lo=X0,hi=X0*1.1;
     for(let k=0;k<14&&run(hi)<=P.capA;k++){lo=hi;hi*=1.5}
     if(run(hi)<=P.capA)lo=hi;else for(let k=0;k<45;k++){const mid=(lo+hi)/2;if(run(mid)<=P.capA)lo=mid;else hi=mid}
     run(lo);
   }else A.forEach(s=>s.n=0);
-  if(!(P.renH>0)){const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]})}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
-  mtD();{const lb=lowBuf();if(isFinite(lb))rest.forEach(s=>{if(s.n>0&&tot(s.n,s.hp)>=lb)s.n=fitN(lb-1,s.hp)})}chainD();      // 26.9.3 again after the leftover; 26.9.8 the block stays below the buffer zone after that cut (it may lift a block stack)
+  if(!(P.renH>0)){const HD={};topUpRen(head,buf,rest,P.capA,engs,s=>{const k=spx(s),v=tot(s.n+1,s.str)*dkf(s);if(HD[k]===undefined||v>=HD[k])HD[k]=hdl(s);return v<HD[k]},K?msOk:null)}      // 26.9.1 the head's least deadly stack as it is now (the head only grows, so the old value is only read again when it fails): the buffer zone follows the head while the leftover is spread, the block follows the buffer zone, so the leftover is spread over every stack (before: the buffer zone stayed at the head's old value and the whole leftover went into the 12 head stacks, up to +40 %)
+  mtD();{const lb=lowBuf();if(isFinite(lb))rest.forEach(s=>{if(s.n>0&&tot(s.n,s.hp)>=lb)s.n=fitN(lb-1,s.hp)})}chainD();msFix();      // 26.9.3 again after the leftover; 26.9.8 the block stays below the buffer zone after that cut (it may lift a block stack)
   // the monsters are in the block: the same health level as the rest of the Leadership (no step, no extra gap; below the buffer zone when there is no rest of the Leadership), their strength below the last of the first 16;
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
   const level=lv0!=null?lv0:restA.length?Math.min(...restA.map(s=>tot(s.n,s.hp))):lowBuf()-1,capS=S16();      // 26.9.2 the cut mode: the level before the lowest tiers gave way
   allocMonsters(P,Mo,[],true,{d:0,capHP:level,capSP:isFinite(capS)?capS-1:Infinity});
+  msFix(true);      // 26.12.1 the monsters too
   return{A,Mo};
 }
 
@@ -2192,7 +2266,13 @@ function solve10(P,order,zeroPt,PS,stIn,light){const st=stIn?cloneSt(stIn):build
   growMain(P,st,A,Mo,U);
   polishWeak(P,st,A,Mo,U);
   if(mercFree(P)&&U.ord.length)lavaPlace(P,st,A,Mo,U);
+  if(P.ren&&P.sets&&P.sets.length){renMSCapU(P,A,U.list);if(U.used!=null)U.used=U.list.reduce((q,s)=>q+s.n*s.cost,0)}      // 26.12.1 the mercenaries stay in the block in every bonus set
   return{st,A,Mo,U}}
+function renMSCapU(P,A,L){const K=(P.sets||[]).length;if(!K||!L.length)return;const KK=[...Array(K+1).keys()],PK=P.sets.map((b,k)=>msP(P,k));      // 26.12.1 a block stack of the Authority: below the buffer zone (health) and the last soldier stack of the head (strength), in every set
+  const isE=s=>{const q=TRN[s.name];return !!q&&q.cls=='E'},head=A.filter(s=>s.grp!='REST'&&!s.buf&&s.n>0),buf=A.filter(s=>s.buf&&s.n>0);if(!head.length||!head[0].hk)return;
+  const l=head[head.length-1],ls=head.filter(s=>!isE(s)).pop(),H=KK.map(k=>tot(l.n,l.hk[k])),S=KK.map(k=>ls?tot(ls.n,ls.sk[k]):Infinity),LB=KK.map(k=>buf.length?Math.min(...buf.map(s=>tot(s.n,s.hk[k]))):H[k]);
+  L.forEach(s=>{if(!(s.n>0))return;const t=tDef(s.name);if(!t)return;const hk=[s.hp,...PK.map(q=>t.hp*mults(t,q)[0])],sk=[s.str,...PK.map(q=>t.str*mults(t,q)[1])];
+    if(KK.some(k=>tot(s.n,hk[k])>=LB[k]))s.n=Math.min(s.n,...KK.map(k=>fitN(LB[k]-1,hk[k])));if(KK.some(k=>tot(s.n,sk[k])>=S[k]))s.n=Math.min(s.n,...KK.map(k=>fitN(S[k]-1,sk[k])))})}
 const mercFree=P=>!!(P.lava||(P.one&&P.cpd));      // Lava and CP death: the mercenaries have no limit from the army and stand where their health puts them (CP kill and the other modes: behind the army, as usual)
 function lavaPlace(P,st,A,Mo,U){      // Lava: the monsters and the mercenaries have no limit from the army (each pool is spent in full at its own level), so they stand where their HEALTH puts them: the target order is the declining health order (the enemy never strikes a small stack first)
   const dmgOf=()=>score(P,[...A,...Mo,...U.list],place(),true).dmg;
@@ -3256,11 +3336,13 @@ function calcRun0(){
   document.querySelectorAll('.eb').forEach(b=>b.classList.toggle('on',!P.kill&&!P.ren&&!P.cp&&+b.dataset.e==P.enemy));
   document.querySelectorAll('.cm').forEach(b=>b.classList.toggle('on',(P.kill&&b.dataset.m=='kill')||(P.ren&&b.dataset.m=='ren')||(P.one&&!P.cpd&&b.dataset.m=='cp')||(P.one&&P.cpd&&b.dataset.m=='cpd')||(P.pm&&!P.lava&&b.dataset.m=='pvpmax')||(P.lava&&!P.arena&&b.dataset.m=='lava')||(P.arena&&b.dataset.m=='arena')));
   {const cc=$('ccard'),k=$('cpEn')?$('cpEn').value:'',cb=$('cbtn');if(cc)cc.hidden=!P.one;if(cb&&P.one&&cb.dataset.k!==k){cb.dataset.k=k;const n=CPEN[k]||'Corax II';cb.innerHTML=(ICD[n]?'<img class="epi" src="'+ICD[n]+'" alt="">':'')+'<span class="epn" data-notr>'+esc(n)+'</span><span class="epc">\u25be</span>'}}      // 26.11.3 the Choose enemy card of the CP modes
+  drawBS();
   {const rc=$('rcard'),l=$('renLv')?$('renLv').value:'';if(rc)rc.hidden=!P.ren;const rb=$('rbtn');if(rb&&P.ren&&rb.dataset.k!==l){rb.dataset.k=l;rb.innerHTML=l&&RENREP[l]?renImg(l)+'<span class="epn">Renegades '+l+'</span><span class="epc">\u25be</span>':'<span class="epn">Choose level</span><span class="epc">\u25be</span>'}}      // 24.15.0 the Renegades level chooser (a card below the Attack mode, like the epic chooser)
   {const m=P.mon?null:MODEINFO[P.kill?'kill':P.arena?'arena':P.lava?'lava':P.pm?'pm':P.cpd?'cpd':P.cp?'cp':P.ren?'ren':String(P.enemy)],el=$('mdi');if(el){el.hidden=!m&&!pvOff;if(pvOff)el.innerHTML='<b>Attack players</b> - The PvP modes are switched off for now.';else if(m){const ik=({'4':'reg','8':'reg','3':'sn','6':'sn',kill:'sn',kill4:'sn',cp:'pv1',cpd:'pv1'})[P.kill?(P.kill4?'kill4':'kill'):P.pm?'pm':P.cpd?'cpd':P.cp?'cp':P.ren?'ren':String(P.enemy)]||'pvm',ic=document.querySelector('#mics [data-i="'+ik+'"] svg');el.innerHTML=(ic?ic.outerHTML:'')+'<span><b>'+m[0].replace(/^(Regular|Sniper|Pv1|PvMany) \u00b7 /,'')+'</b>'+''+' - '+m[1]+'</span>'}}}      // the explanation under the mode buttons (the tier tips under Tiers to use are fixed text, both are always shown)
-  let RWB=null;if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'';if(l&&RENREP[l]){const ls=[...A,...Mo,...U.list],ge=renEngR(P,ls);if(RENREP[l].some(r=>renWallUnk(r)||renWallHP(r)>ge[0]))RWB=renWallVic(ls)}}      // 26.5.4 Renegades: when a wall of the level may stand (the engineers' 95 % low end falls short of it), the wall kills our biggest-health stack before the fight: the damage, the strikes and the Battle report are for the fight without it
+  const PB=P.ren&&P.sets&&BACT>0&&P.sets[BACT-1]?msP(P,BACT-1):P,RB=PB===P?{A,Mo,U}:msRes(PB,{A,Mo,U,st});      // 26.12.1 the Battle report follows the bonus set picked (the army is the same)
+  let RWB=null;if(P.ren&&ATK=='players'){const l=$('renLv')?$('renLv').value:'';if(l&&RENREP[l]){const ls=[...RB.A,...RB.Mo,...RB.U.list],ge=renEngR(PB,ls);if(RENREP[l].some(r=>renWallUnk(r)||renWallHP(r)>ge[0]))RWB=renWallVic(ls)}}      // 26.5.4 Renegades: when a wall of the level may stand (the engineers' 95 % low end falls short of it), the wall kills our biggest-health stack before the fight: the damage, the strikes and the Battle report are for the fight without it
   const SCF=score(P,[...A,...Mo,...U.list],[...st.so,...U.ord]),sc=RWB?score(P,[...A,...Mo,...U.list].filter(s=>s!==RWB),[...st.so,...U.ord]):SCF;
-  BRD={P,list:[...A,...Mo,...U.list].filter(s=>s!==RWB),order:[...st.so,...U.ord],sc,fx,all:[...A,...Mo,...U.list],l:P.ren&&ATK=='players'&&$('renLv')?$('renLv').value:''};      // 26.5.21 all: the whole army (the walls' victim too) and the level, for the city report
+  BRD={P:PB,list:[...RB.A,...RB.Mo,...RB.U.list].filter(s=>s!==RWB),order:[...st.so,...U.ord],sc,fx,all:[...RB.A,...RB.Mo,...RB.U.list],l:P.ren&&ATK=='players'&&$('renLv')?$('renLv').value:''};      // 26.5.21 all: the whole army (the walls' victim too) and the level, for the city report
   if(KSLITE)return;      // 23.9.36 the first Killshot pass only finds the army (which rules the Killshot uses): nothing more is built
   trackUse(P);
   K4OK=false;K4LO=3;{const e=ATK=='epics'&&!P.ren&&!P.cp&&!P.one&&!P.pm?EPICS.find(x=>x.n==$('epic').value):null;
@@ -3340,8 +3422,13 @@ function calcRun0(){
     const ge=renEngR(P,ls);RTILE={d:rr(SCF),d2:rr(s2),sc:SCF,s2,g:ge[0],ge,ec:renEngC(P,ls)};      // 26.5.2 the walls fall when the engineers' bad luck damage (26.5.3: the low end of their 95 % range) beats them      // the stacks shown (26.3.0: with just enough Leadership when a level is chosen)
     const F=RENCH.length?RENCH.reduce((b,a)=>a.sc.dmg-RZD*a.sc.sd>b.sc.dmg-RZD*b.sc.sd?a:b):RENCUT?RENCUT.full:null;REND=F?rr(F.sc):RTILE.d;      // 26.10.2 the damage rows: the chooser's strongest army
     REN2=F?rr(F.s2):RTILE.d2;RENDS=F?F.sc:SCF;REN2S=F?F.s2:s2;RENG=F?F.eng0:RTILE.g}      // 26.3.0 the level chooser (its damage rows and the recommendation) always counts the whole Leadership
-  if(P.ren){const l=$('renLv')?$('renLv').value:'',r=l?renRange(l):null;if(r){const T=RTILE,w=renWalls(l,T.g),kb=RENREP[l].filter(x=>renHP(x)<=renLoZ(!renWallUnk(x)&&renWallHP(x)<=T.g?T.sc:T.s2,x)).length;scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>',r.lo==r.hi?fmt(r.lo):rg(r.lo,r.hi),'<span>Troops '+kb+' / '+RENREP[l].length+'</span>'+(wr=>wr.length?'<span class="stsep"></span><span class="stwl" title="Walls health">'+RWALL+'<span data-notr>'+(Math.min(...wr)==Math.max(...wr)?fmt(wr[0]):rg(Math.min(...wr),Math.max(...wr)))+'</span></span>':'')(RENREP[l].filter(x=>!renWallUnk(x)).map(renWallHP))+'<br><span>Walls '+w.k+' / '+w.n+'</span>')}else if(l&&RENREP[l])scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>','\u2014','Not known yet.')}      // 26.5.1 the walls' health range of the level and the engineers' damage (99 % range) of the stacks shown      // 26.2.17 no average silver, no Leadership line in the tile (the Soldiers list shows the Leadership used)      // 26.3.0 the tile counts the stacks shown; with just enough Leadership it says how much of it they use      // 24.15.0 Renegades with a Level: the tile of the level (the Exiles' Grove picture): the range of the enemy's total health and in how many of its scenarios the engineers kill the walls before the battle
-  $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${(P.ren&&BRD&&BRD.all&&BRD.l&&(RENREP[BRD.l]||[]).length?(g=>{const lo=Math.min(...g.map(x=>x.lo)),hi=Math.max(...g.map(x=>x.hi)),av=g.reduce((q,x)=>q+x.avg,0)/g.length;return tile('','Revive cost',lo==hi?kmb(lo):kmb(lo)+' \u2013 '+kmb(hi),g.length>1?'<span data-notr>'+g.length+'</span> cities \u00b7 average <span data-notr>'+kmb(av)+'</span>':'1 city')})(renCityGold(BRD)):tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,''))}${tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?(P.ren?'99':'95')+' % range \u00b7 average '+fmt(sc.dmg)+(P.ren&&RTILE&&RTILE.ge[1]>0?'<span class="stsep"></span><span class="stwl" title="Engineers damage">'+RCANNON+'<span data-notr>'+(RTILE.ge[0]==RTILE.ge[1]?fmt(RTILE.ge[0]):rg(RTILE.ge[0],RTILE.ge[1]))+'</span></span><br>95 % range \u00b7 average '+fmt(RTILE.ge[2])+(c=>c.n?'<br><span>Strikes</span> <span data-notr>'+c.n+'</span><br><span>Double damage</span> <span data-notr>'+(c.dr[0]==c.dr[1]?c.dr[0]:c.dr[0]+'\u2013'+c.dr[1])+' \u00b7 \u2300 '+(+c.d.toFixed(1))+'</span>':'')(RTILE.ec):''):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
+  const MSM=!!(P.ren&&P.sets&&P.sets.length);let MST=null;      // 26.12.1 bonus sets: one tile per set, side by side (the user) - its damage, Troops, Walls and Revive cost
+  if(MSM){const l=BRD&&BRD.l;if(l&&RENREP[l]&&RENREP[l].length){const od=[...st.so,...U.ord],rr=x=>x.sd>0?[Math.max(0,x.dmg-RZD*x.sd),x.dmg+RZD*x.sd]:[x.dmg,x.dmg];
+    MST=[P,...P.sets.map((b,k)=>msP(P,k))].map((Q,k)=>{const R=k?msRes(Q,{A,Mo,U,st}):{A,Mo,U},ls=[...R.A,...R.Mo,...R.U.list],big=renWallVic(ls),s0=score(Q,ls,od),s2=score(Q,ls.filter(x=>x!==big),od),ge=renEngR(Q,ls),d=rr(s0),
+      kb=RENREP[l].filter(x=>renHP(x)<=renLoZ(!renWallUnk(x)&&renWallHP(x)<=ge[0]?s0:s2,x)).length,w=renWalls(l,ge[0]),g=renCityGold({P:Q,all:ls,list:ls,order:od,l}),glo=Math.min(...g.map(x=>x.lo)),ghi=Math.max(...g.map(x=>x.hi)),gav=g.reduce((q,x)=>q+x.avg,0)/g.length;
+      return tile((k==BACT?'stcur ':'')+'std','Set '+(k+1),rg(d[0],d[1]),'99 % range \u00b7 average '+fmt(s0.dmg)+'<br>Troops '+kb+' / '+RENREP[l].length+' \u00b7 Walls '+w.k+' / '+w.n+'<br>Revive cost '+(glo==ghi?kmb(glo):kmb(glo)+' \u2013 '+kmb(ghi))+' \u00b7 average '+kmb(gav))}).join('')}}
+  if(P.ren){const l=$('renLv')?$('renLv').value:'',r=l?renRange(l):null;if(r){const T=RTILE,w=renWalls(l,T.g),kb=RENREP[l].filter(x=>renHP(x)<=renLoZ(!renWallUnk(x)&&renWallHP(x)<=T.g?T.sc:T.s2,x)).length;scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>',r.lo==r.hi?fmt(r.lo):rg(r.lo,r.hi),(MSM?'':'<span>Troops '+kb+' / '+RENREP[l].length+'</span>')+(wr=>wr.length?'<span class="stsep"></span><span class="stwl" title="Walls health">'+RWALL+'<span data-notr>'+(Math.min(...wr)==Math.max(...wr)?fmt(wr[0]):rg(Math.min(...wr),Math.max(...wr)))+'</span></span>':'')(RENREP[l].filter(x=>!renWallUnk(x)).map(renWallHP))+(MSM?'':'<br><span>Walls '+w.k+' / '+w.n+'</span>'))}else if(l&&RENREP[l])scoreTile=tile('std','<span class="eph">'+renImg(l)+'<span><b>Renegades '+l+'</b></span></span>','\u2014','Not known yet.')}      // 26.5.1 the walls' health range of the level and the engineers' damage (99 % range) of the stacks shown      // 26.2.17 no average silver, no Leadership line in the tile (the Soldiers list shows the Leadership used)      // 26.3.0 the tile counts the stacks shown; with just enough Leadership it says how much of it they use      // 24.15.0 Renegades with a Level: the tile of the level (the Exiles' Grove picture): the range of the enemy's total health and in how many of its scenarios the engineers kill the walls before the battle
+  $('rsm').innerHTML=`<div class="stl stch">Summary</div><div class="stg">${scoreTile}${MST!=null?MST:(P.ren&&BRD&&BRD.all&&BRD.l&&(RENREP[BRD.l]||[]).length?(g=>{const lo=Math.min(...g.map(x=>x.lo)),hi=Math.max(...g.map(x=>x.hi)),av=g.reduce((q,x)=>q+x.avg,0)/g.length;return tile('','Revive cost',lo==hi?kmb(lo):kmb(lo)+' \u2013 '+kmb(hi),g.length>1?'<span data-notr>'+g.length+'</span> cities \u00b7 average <span data-notr>'+kmb(av)+'</span>':'1 city')})(renCityGold(BRD)):tile('','Revive cost',scost==rcost?kmb(scost):`${kmb(scost)} <span class="stu">/</span> ${kmb(rcost)}`,''))}${MST!=null?'':tile(ATK=='epics'?'':'std','Estimated damage',dRange?rg(dRange[0],dRange[1]):fmt(sc.dmg),dRange?(P.ren?'99':'95')+' % range \u00b7 average '+fmt(sc.dmg)+(P.ren&&RTILE&&RTILE.ge[1]>0?'<span class="stsep"></span><span class="stwl" title="Engineers damage">'+RCANNON+'<span data-notr>'+(RTILE.ge[0]==RTILE.ge[1]?fmt(RTILE.ge[0]):rg(RTILE.ge[0],RTILE.ge[1]))+'</span></span><br>95 % range \u00b7 average '+fmt(RTILE.ge[2])+(c=>c.n?'<br><span>Strikes</span> <span data-notr>'+c.n+'</span><br><span>Double damage</span> <span data-notr>'+(c.dr[0]==c.dr[1]?c.dr[0]:c.dr[0]+'\u2013'+c.dr[1])+' \u00b7 \u2300 '+(+c.d.toFixed(1))+'</span>':'')(RTILE.ec):''):tgt?`level ${lvN} ${sc.dmg>=tgt?'reached':'short by '+((1-sc.dmg/tgt)*100).toFixed(1)+' %'}`:'')}${tile('','Strikes',hRange?Math.round(hRange[0])+'\u2013'+Math.round(hRange[1]):Math.round(sc.hits),hRange?'95 % range \u00b7 average '+Math.round(sc.hits):'')}</div>${hitsRow?`<div class="stl stch">Hits per revive mode</div><div class="stc">${REVCASES.map(([k,l])=>`<div class="stt${k==REVM?' stm':''}"><div class="stv">${HIT[k].toFixed(2)}</div><div class="sts">${l}</div></div>`).join('')}</div>`:''}`;      // 19.0.2: the summary as tiles (damage, strikes, stacks, revive cost); the army / monster / engineer count is gone
   $('res').innerHTML=secs;
   if(!PICSOK&&!PICSP)setTimeout(()=>picsLoad(),1500);      // 23.9.38 the pictures come in the background after the first result
   {const q=++KSDSEQ;if(ksLater&&mkST)setTimeout(()=>{if(q!==KSDSEQ)return;const el=document.querySelector('#rsm [data-ksd]');if(el){const h=mkST(true);if(h)el.outerHTML=h}},30)}      // 23.9.38 the killshot number later (a newer calculation cancels it)
@@ -3971,7 +4058,7 @@ async function tierHintRen(gen,body){
   const kk=a=>[...a].sort((x,y)=>key(x)-key(y)).join(','),det=new Map();let n=0,LY=0;
   const ev=async sel=>{const k=kk(sel);if(det.has(k))return det.get(k);n++;if(performance.now()-LY>40){body.innerHTML=`<p data-w=1>Checking the tiers... calculation ${n}</p>`;await new Promise(r=>setTimeout(r,0));LY=performance.now();if(gen!==HINTGEN)return null}
     const O=[...sel].sort((x,y)=>key(x)-key(y)),c=renFit(P,O,l),Q=renQ(P,c),res=solveM(Q,O),D={P:Q,all:[...res.A,...res.Mo,...res.U.list],order:[...res.st.so,...res.U.ord],l};
-    let sum=0,won=renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;RENREP[l].forEach((_,i)=>{const r=renCityGP(D,i);sum+=r.avg;lo=Math.min(lo,r.lo);hi=Math.max(hi,r.hi);if(!r.won)won=false});      // 26.10.2 renFit may give an army that does not beat every city (26.10.4: this comment had swallowed the cities' loop, so every choice scored 0 and the check never moved); the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
+    let sum=0,won=renOk(l,renArmy(Q,res)),lo=Infinity,hi=0;const Ds=[D,...(Q.sets||[]).map((b,k)=>({...D,P:msP(Q,k)}))];RENREP[l].forEach((_,i)=>Ds.forEach(Dj=>{const r=renCityGP(Dj,i);sum+=r.avg/Ds.length;lo=Math.min(lo,r.lo);hi=Math.max(hi,r.hi);if(!r.won)won=false}));      // 26.12.1 bonus sets: every set beats every city, the gold is their average      // 26.10.2 renFit may give an army that does not beat every city (26.10.4: this comment had swallowed the cities' loop, so every choice scored 0 and the check never moved); the just enough rule holds (every city beaten with 1-in-100 bad luck: Troops n / n) AND the real fight beats every city
     const r={sel:O,lead:Q.capA,avg:sum/RENREP[l].length,lo,hi,won};det.set(k,r);return r};
   const better=(a,b)=>a.won&&(!b.won||a.avg<b.avg*(1-HGAIN));
   let cur=sel0.slice(),best=await ev(cur);if(!best)return;const base=best;

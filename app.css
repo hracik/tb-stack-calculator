@@ -670,3 +670,7 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 #totop.on{opacity:.92;transform:none;pointer-events:auto}
 #totop:hover{opacity:1;border-color:var(--ac)}
 #totop:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+.bsrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:520px}.bsrow .bsnw{opacity:.6;border-style:dashed}.bsmu{margin:10px 0 0}#bsdel{margin-top:10px}
+.stt.stcur{box-shadow:inset 0 0 0 1px var(--ac)}
+#bsdel[hidden],#bscard[hidden]{display:none}
