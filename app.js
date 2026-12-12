@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.12.1';
+const APP_VERSION='26.12.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -611,11 +611,14 @@ const bsWrite=o=>{if(!o)return;bsIds().forEach(id=>{if(id in o){$(id).value=id.s
 const bsSync=()=>{if(BACT==0||BSETS[BACT])BSETS[BACT]=bsRead()};
 const bsN=()=>BSETS.slice(1).filter(Boolean).length;      // the extra sets
 const bsOn=()=>$('mode').value=='ren'&&ATK=='players';      // the sets count only in Renegades
-function bsGo(k,quiet){bsSync();if(k>0&&!BSETS[k])BSETS[k]={...BSETS[BACT]};BACT=k;bsWrite(BSETS[k]);if(!quiet){save();calc()}drawBS()}      // a new set starts as a copy of the one shown
-function bsDel(){if(!BACT)return;BSETS.splice(BACT,1);BSETS.push(null);BACT=0;bsWrite(BSETS[0]);save();calc();drawBS()}
+function bsGo(k,quiet){bsSync();if(k>0&&!BSETS[k])BSETS[k]=Object.fromEntries(bsIds().map(id=>[id,BLANK.vals[id]]));BACT=k;bsWrite(BSETS[k]);if(!quiet){save();calc()}drawBS()}      // 26.12.2 a new set starts empty (the user; was: a copy of the one shown)
+let BSRM=0;      // 26.12.2 the set whose × was tapped: its button asks "Remove set k?" (a second tap removes it, anything else cancels)
+function bsDel(k){if(!(k>0)||!BSETS[k])return;bsSync();BSETS.splice(k,1);BSETS.push(null);BACT=BACT==k?0:BACT>k?BACT-1:BACT;BSRM=0;bsWrite(BSETS[BACT]);save();calc();drawBS()}
 function drawBS(){const c=$('bscard');if(!c)return;const on=bsOn();c.hidden=!on;if(!on)return;const n=bsN();let h='';
-  for(let i=0;i<4;i++){const ex=i==0||!!BSETS[i];if(!ex&&i>n+1)continue;h+='<button type="button" class="tg bsb'+(i==BACT?' on':'')+(ex?'':' bsnw')+'" data-act="bset" data-k="'+i+'">'+(ex?'':'+ ')+'<span>Set</span> <span data-notr>'+(i+1)+'</span></button>'}
-  $('bsrow').innerHTML=h;const d=$('bsdel');if(d){d.hidden=!BACT;d.innerHTML='<span>Remove set</span> <span data-notr>'+(BACT+1)+'</span>'}}
+  for(let i=0;i<4;i++){const ex=i==0||!!BSETS[i];if(!ex&&i>n+1)continue;      // 26.12.2 sets 2 - 4 carry a × (the user: no separate Remove button)
+    if(i>0&&ex&&BSRM==i){h+='<button type="button" class="tg bsb bsrm" data-act="bsdel" data-k="'+i+'"><span>Remove set</span> <span data-notr>'+(i+1)+'</span>?</button>';continue}
+    h+='<button type="button" class="tg bsb'+(i==BACT?' on':'')+(ex?'':' bsnw')+'" data-act="bset" data-k="'+i+'">'+(ex?'':'+ ')+'<span>Set</span> <span data-notr>'+(i+1)+'</span>'+(i>0&&ex?'<span class="bsx" data-act="bsx" data-k="'+i+'" role="button" aria-label="Remove set '+(i+1)+'" title="Remove set '+(i+1)+'">\u00d7</span>':'')+'</button>'}
+  $('bsrow').innerHTML=h}
 function snap(){
   const d={vals:{},chk:{},O:O.slice(),X:[...XS],S:SO.slice(),atk:ATK,mode:$('mode').value,enemy:$('enemy').value,le:{...LASTE},lp:LASTP,cmp:{...CMPV}};      // the Attack epic monsters / Attack players switch, the attack mode (4-stack, CP kill ...) and the last mode of each view belong to the tab
   document.querySelectorAll('input[id],select[id]').forEach(el=>{if(MODE_IDS.includes(el.id)||APP_IDS.includes(el.id))return;if(el.type=='checkbox')d.chk[el.id]=el.checked;else d.vals[el.id]=(el.value===''&&el.matches(NUMBOX))?'0':el.value});      // a box that is empty only while it is being typed in counts as 0
@@ -719,8 +722,9 @@ function tabClick(e){
     else if(k=='eopen'){EPM=true;drawEP()}
     else if(k=='mopen'){MOM=true;drawEP()}
     else if(k=='ropen'){RLM=true;drawEP()}
-    else if(k=='bset'){const i=+a.dataset.k;if(i>=0&&i<4&&i!=BACT)bsGo(i)}
-    else if(k=='bsdel')bsDel();
+    else if(k=='bset'){const i=+a.dataset.k;if(BSRM){BSRM=0;drawBS()}if(i>=0&&i<4&&i!=BACT)bsGo(i)}
+    else if(k=='bsx'){BSRM=+a.dataset.k;drawBS()}      // 26.12.2 the × asks first
+    else if(k=='bsdel')bsDel(+a.dataset.k);
     else if(k=='copen'){CPM=true;drawEP()}
     else if(k=='cpick'){const s=$('cpEn');if(s&&CPEN[a.dataset.c]){s.value=a.dataset.c;SO=[];epShut();s.dispatchEvent(new Event('change',{bubbles:true}))}else epShut()}      // 26.11.3 a CP enemy is chosen
     else if(k=='rpick'){const s=$('renLv');if(s){s.value=a.dataset.l||'';epShut();s.dispatchEvent(new Event('change',{bubbles:true}))}else epShut()}      // 24.15.0 a Renegades level is chosen
@@ -1283,6 +1287,7 @@ document.addEventListener('click',e=>{if(!MM)return;const pth=e.composedPath(),m
 let apDn=null,inAmo=false;document.addEventListener('pointerdown',e=>{apDn=e.target;inAmo=!!(e.target.closest&&e.target.closest('.amo'))},true);document.addEventListener('click',()=>{setTimeout(()=>{inAmo=false},0)});
 document.addEventListener('click',e=>{if(AP&&e.target&&e.target.id=='apw'&&apDn&&apDn.id=='apw')apShut()});
 document.addEventListener('click',e=>{if(HP&&e.target&&e.target.id=='hw'&&apDn&&apDn.id=='hw')hpShut()});
+document.addEventListener('click',e=>{if(BSRM&&!(e.target.closest&&e.target.closest('[data-act=bsdel],[data-act=bsx]'))){BSRM=0;drawBS()}},true);      // 26.12.2 a tap anywhere else cancels "Remove set k?"
 document.addEventListener('click',e=>{if(LGM&&e.target&&e.target.id=='lgw2'&&apDn&&apDn.id=='lgw2')lgShut()});
 document.addEventListener('click',e=>{if((EPM||MOM||RLM||EVSM||CPM)&&e.target&&e.target.id=='epw'&&apDn&&apDn.id=='epw')epShut()});
 document.addEventListener('click',e=>{if(FMP&&e.target&&e.target.id=='fmw'&&apDn&&apDn.id=='fmw')fmShut()});
