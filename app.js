@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.15.2';
+const APP_VERSION='26.15.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2656,7 +2656,7 @@ function ksInfo(P,list,order,EP){
   if(P.kill||P.ren||P.cp||P.one||P.pm||P.pvp||!(P.enemy==3||P.enemy==4||P.enemy==6||P.enemy==8)||!EP||!EP.st||!EP.score||!EP.wd)return null;
   const L=ordL(list,order),Pk={...P,kill:true,kill4:P.enemy==4||P.enemy==8},av=ksAvg(Pk,L,EP);
   if(!av)return{none:true};
-  const r=ksRange(Pk,L,EP);return{av:av.f*EP.score,lo:r.lo*EP.score,hi:r.hi*EP.score,left:av.f,K:av.K}}
+  const r=ksRange(Pk,L,EP),ms=ksMerc(Pk,L,EP);return{av:av.f*EP.score,lo:r.lo*EP.score,hi:r.hi*EP.score,left:av.f,K:av.K,ms:ms?Math.min(ms.f,av.f)*EP.score:null}}      // 26.15.3 ms: the Killshot where every mercenary lives (ksMerc), also in the 3-/4-stack tile
 const ordL=(list,order)=>{const ix={};order.forEach((n,i)=>ix[n]=i);return list.filter(s=>s.n>0).sort((a,b)=>ix[a.name]-ix[b.name])};
 let KSAVGF=null,KSROLLF=null;
 function battleHtml(P,list,order,sc){
@@ -3444,7 +3444,7 @@ function calcRun0(){
     let lo=f(dRange?dRange[0]:sc.dmg),hi=f(dRange?dRange[1]:sc.dmg);const avg=f(sc.dmg);
     if(kk){lo=Math.min(lo,kk.lo);hi=Math.max(hi,kk.hi)}      // the main number covers both: the hit on a healthy epic and the killshot with the same stacks
     const [a,ua]=sh(lo),[b,ub]=sh(hi),rngTxt=(a!=b||ua!=ub)&&(dRange||kk);
-    const sub=(dRange||kk?'95 % score range<br>':'')+P.enemy+'-stack avg. '+sh(avg).join(' ')+(ki?' \u00b7 '+(kk?'killshot avg. '+sh(kk.av).join(' '):'Killshot: the army can not kill it'):'');
+    const sub=(dRange||kk?'95 % score range<br>':'')+P.enemy+'-stack avg. '+sh(avg).join(' ')+(ki?' \u00b7 '+(kk?'killshot avg. '+sh(kk.av).join(' '):'Killshot: the army can not kill it'):'')+(kk&&kk.ms!=null?'<br>all mercenaries alive: '+sh(kk.ms).join(' '):'');
     return tile('std','<span class="eph">'+epImg(EP,'epi')+'<span><b>'+esc(EP.n).replace('/','/<wbr>')+'</b>'+eoCar+'</span></span>',rngTxt?(ua==ub?a+'\u2013'+b+' '+ub:a+ua+' \u2013 '+b+ub):a+' '+ua,sub).replace('<div class="stt',eoAct).replace('class="stt','data-ksd="1" class="stt')};scoreTile=mkST(!ksD);ksLater=ksD}
   REND=null;REN2=null;RENG=0;RENDS=null;REN2S=null;let RTILE=null;
   if(P.ren){const ls=[...A,...Mo,...U.list],big=renWallVic(ls),s2=score(P,ls.filter(s=>s!==big),[...st.so,...U.ord]),rr=x=>x.sd>0?[Math.max(0,x.dmg-RZD*x.sd),x.dmg+RZD*x.sd]:[x.dmg,x.dmg];      // 25.0.2 the walls stand: they kill our biggest stack (the most total health) before the battle, the rest fight
