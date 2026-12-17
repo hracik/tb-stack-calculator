@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.15.3';
+const APP_VERSION='26.15.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2635,6 +2635,11 @@ function raidKs(P,Lme,EP){      // 23.9.34 also the state it kills (EPS: every s
     r={f:F.f,lo:Math.min(F.f,find(1-1.96*sg).f),hi:Math.max(F.f,find(1+1.96*sg).f),share:raidShare(Lme),EPS,RL,fr,sg}}
   if(RKSM.size>40)RKSM=new Map();RKSM.set(key,r);return r}
 const raidKsRoll=(rk,P,seed)=>{if(!rk)return null;const sd=epicSim(P,rk.RL,rk.EPS,true,THEO.rngMk(seed)),lam=sd.pex>0?sd.pot/sd.pex:1;return lam>=1?Math.max(rk.f,rk.fr(lam)):Math.min(rk.f,rk.fr(lam))};      // 23.9.34 a rolled Killshot of a Raid: the luck of the dice on the fight at the average killshot state (what its strikes were worth against the average) gives the state the 5 attackers kill with that luck; more luck is never worse
+// 26.15.4 the mercenary hearts after the Killshot numbers (the user): a heart 1/3 filled = the Killshot where mercenaries are hit, a full heart = the Killshot where every mercenary lives (ksMerc); the same number twice: only the full heart
+const HRTP='M12 20.5C12 20.5 3 15 3 8.9C3 6.2 5.1 4 7.7 4C9.6 4 11.2 5.1 12 6.7C12.8 5.1 14.4 4 16.3 4C18.9 4 21 6.2 21 8.9C21 15 12 20.5 12 20.5Z';let HRTN=0;
+const heart=p=>{let f='#e5402a',d='';if(p<1){const id='hg'+(++HRTN),o=(1-p).toFixed(3);d='<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="'+o+'" stop-color="#e5402a" stop-opacity="0"/><stop offset="'+o+'" stop-color="#e5402a"/></linearGradient></defs>';f='url(#'+id+')'}
+  return'<svg class="hrt" viewBox="0 0 24 24" aria-hidden="true">'+d+'<path d="'+HRTP+'" fill="'+f+'" stroke="#e5402a" stroke-width="1.8" stroke-linejoin="round"/></svg>'};
+const ksHearts=(t,a,m)=>t+a+(m==null?'':a==m?heart(1):heart(0.48)+' <span class="hrn">'+m+heart(1)+'</span>');      // 0.48 of the height = about a third of the heart filled (the bottom of a heart is narrow); t: the words before the number, a: the Killshot average as shown, m: the one with every mercenary alive as shown (null: no mercenaries); the words and the first number stay one text (one translation)
 // the score tile of a Killshot: the average fight with its range, or the rolled fight (Roll the dice)
 function ksTile(P,list,order){
   const EP=epCur();if(!EP||!EP.st||!EP.score)return'';
@@ -2647,8 +2652,7 @@ function ksTile(P,list,order){
     return'<div data-kt="1" class="stt std"><div class="stl"><span class="eph">'+epImg(EP,'epi')+'<span><b>'+esc(EP.n).replace('/','/<wbr>')+'</b></span></span></div><div class="stv">'+v+'</div><div class="sts">'+sub+'</div></div>'}
   if(!av)v='\u2013',sub='the army can not kill it';
   else{const r=ksRange(P,L,EP);v=Math.abs(r.hi-r.lo)<1e-9?fm(av.f):(()=>{const[a,ua]=sh(r.lo*EP.score),[b,ub]=sh(r.hi*EP.score);return ua==ub?a+'\u2013'+b+' '+ub:a+ua+' \u2013 '+b+ub})();
-    sub='95 % score range<br>killshot avg. '+fm(av.f);
-    const ms=ksMerc(P,L,EP);if(ms)sub+='<br>all mercenaries alive: '+fm(Math.min(ms.f,av.f));      // 26.15.2
+    const ms=ksMerc(P,L,EP);sub='95 % score range<br>'+ksHearts('killshot avg. ',fm(av.f),ms?fm(Math.min(ms.f,av.f)):null);      // 26.15.2 / 26.15.4 the hearts
 }
   return'<div data-kt="1"'+(eoMany?' data-act="eopen"':'')+' class="stt std"><div class="stl"><span class="eph">'+epImg(EP,'epi')+'<span><b>'+esc(EP.n).replace('/','/<wbr>')+'</b>'+eoCar+'</span></span></div><div class="stv">'+v+'</div><div class="sts">'+sub+'</div></div>'}
 // the same army as a killshot: in the 3- and 4-stack modes the score tile also tells what a killshot hit with these stacks scores (average, 95 % range, the state it kills from)
@@ -3444,7 +3448,7 @@ function calcRun0(){
     let lo=f(dRange?dRange[0]:sc.dmg),hi=f(dRange?dRange[1]:sc.dmg);const avg=f(sc.dmg);
     if(kk){lo=Math.min(lo,kk.lo);hi=Math.max(hi,kk.hi)}      // the main number covers both: the hit on a healthy epic and the killshot with the same stacks
     const [a,ua]=sh(lo),[b,ub]=sh(hi),rngTxt=(a!=b||ua!=ub)&&(dRange||kk);
-    const sub=(dRange||kk?'95 % score range<br>':'')+P.enemy+'-stack avg. '+sh(avg).join(' ')+(ki?' \u00b7 '+(kk?'killshot avg. '+sh(kk.av).join(' '):'Killshot: the army can not kill it'):'')+(kk&&kk.ms!=null?'<br>all mercenaries alive: '+sh(kk.ms).join(' '):'');
+    const sub=(dRange||kk?'95 % score range<br>':'')+P.enemy+'-stack avg. '+sh(avg).join(' ')+(ki?(kk?ksHearts(kk.ms!=null?'<br>killshot avg. ':' \u00b7 killshot avg. ',sh(kk.av).join(' '),kk.ms!=null?sh(kk.ms).join(' '):null):' \u00b7 Killshot: the army can not kill it'):'');      // 26.15.4 with the hearts the killshot gets its own line (the hearts stay by their numbers)
     return tile('std','<span class="eph">'+epImg(EP,'epi')+'<span><b>'+esc(EP.n).replace('/','/<wbr>')+'</b>'+eoCar+'</span></span>',rngTxt?(ua==ub?a+'\u2013'+b+' '+ub:a+ua+' \u2013 '+b+ub):a+' '+ua,sub).replace('<div class="stt',eoAct).replace('class="stt','data-ksd="1" class="stt')};scoreTile=mkST(!ksD);ksLater=ksD}
   REND=null;REN2=null;RENG=0;RENDS=null;REN2S=null;let RTILE=null;
   if(P.ren){const ls=[...A,...Mo,...U.list],big=renWallVic(ls),s2=score(P,ls.filter(s=>s!==big),[...st.so,...U.ord]),rr=x=>x.sd>0?[Math.max(0,x.dmg-RZD*x.sd),x.dmg+RZD*x.sd]:[x.dmg,x.dmg];      // 25.0.2 the walls stand: they kill our biggest stack (the most total health) before the battle, the rest fight
