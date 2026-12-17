@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.15.1';
+const APP_VERSION='26.15.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2597,6 +2597,22 @@ function killState0(P,L,EP,dice,fast){
   // a hit that does not kill scores the damage it deals (at most what is left): if the biggest state the army kills is worth less than the damage it deals to the biggest state allowed, that hit is the better one (a killshot never scores less than a hit)
   const c0=cand[0];if(c!==c0){const td0=epicSim(P,L,mk(c0),!!dice,dice?THEO.rngMk(dice):null).td,pt=Math.min(td0,c0.left);if(pt>c.left){const tot0=cps[0].left;return{left:pt,hp:c0.hp,K,alive:al(c0),tot:tot0,f:pt/tot0,EPS:mk(c0)}}}
   const tot=cps[0].left;return{left:c.left,hp:c.hp,K,alive:al(c),tot,f:c.left/tot,EPS:mk(c)}}
+// 26.15.2 the Killshot where every mercenary lives (the user: "killshot score while all our mercs still live"): the biggest state on the way down (the same states as the Killshot) that the army kills while no enemy strike reaches a mercenary stack - not killed, not even wounded - whoever starts round 1 (both starts are fought); the average fight, no dice. null: no Killshot, a Raid, or no mercenaries in the army
+function ksMerc(P,L,EP){
+  if(!EP||!EP.wd||EP.raid)return null;
+  const mi=L.map((s,i)=>TRN[s.name]&&TRN[s.name].pool=='U'?i:-1).filter(i=>i>=0);if(!mi.length)return null;
+  if(P.kill4&&!P.k3){const a=ksMerc({...P,kill4:false,k3:1},L,EP),b=ksMerc({...P,k3:1},L,EP);return a&&(!b||a.f>b.f+1e-12)?a:b}      // as the Killshot: the better of the 3- and the 4-stack rules
+  const key='M'+EP.n+'|'+L.map(x=>x.name+':'+x.n+':'+x.hp+':'+x.str).join(',')+'|'+JSON.stringify(P);if(KSM.has(key))return KSM.get(key);
+  ksCps(P,L,EP);
+  const cps=KSC.cps,K=EP.st.length>4?(P.kill4?8:6):(P.kill4?4:3),al=c=>c.hp.filter(x=>x>1e-6).length,cand=cps.filter(c=>al(c)<=K),tot=cps[0].left,
+    mk=c=>({...EP,st:EP.st.map((x,i)=>[c.hp[i]/x[1],x[1],x[2],x[3],i]).filter((x,i)=>c.hp[i]>1e-6)}),
+    safe=r=>!r.ev.some(e=>(e.t=='w'||e.t=='e')&&mi.includes(e.i)),
+    ok=c=>{const E=mk(c),a=epicSimS(P,L,E,false,null,null,'o'),b=epicSimS(P,L,E,false,null,null,'e');return(a.td+b.td)/2>=c.left*(1-1e-6)&&safe(a)&&safe(b)};
+  let r=null;
+  if(cand.length&&ok(cand[cand.length-1])){let lo=0,hi=cand.length-1;while(lo<hi){const m=(lo+hi)>>1;if(ok(cand[m]))hi=m;else lo=m+1}
+    let c=cand[lo];if(lo>0){let A=cand[lo-1],B=c;for(let k=0;k<12;k++){const hp=A.hp.map((x,i)=>(x+B.hp[i])/2),m={hp,left:hp.reduce((q,x)=>q+x,0)};if(ok(m))B=m;else A=m}c=B}      // between the grid points, as the Killshot
+    r={f:c.left/tot,left:c.left,K,alive:al(c)}}
+  if(KSM.size>150)KSM=new Map();KSM.set(key,r);return r}
 // the range of the killshot: the same army, many rolled fights; each one finds the biggest state it kills (the 95 % range of those, and the average fight)
 function ksRange(P,L,EP){      // the 95 % range: the average fight tells how much the dice can move the damage (statistics: the spread of double damage and double strikes over all its strikes); a 95 % bad roll is 1.96 spreads below average, a 95 % good roll the same above; for each, the biggest state the army kills
   const av=ksAvg(P,L,EP);if(!av)return{lo:0,hi:0};
@@ -2632,6 +2648,7 @@ function ksTile(P,list,order){
   if(!av)v='\u2013',sub='the army can not kill it';
   else{const r=ksRange(P,L,EP);v=Math.abs(r.hi-r.lo)<1e-9?fm(av.f):(()=>{const[a,ua]=sh(r.lo*EP.score),[b,ub]=sh(r.hi*EP.score);return ua==ub?a+'\u2013'+b+' '+ub:a+ua+' \u2013 '+b+ub})();
     sub='95 % score range<br>killshot avg. '+fm(av.f);
+    const ms=ksMerc(P,L,EP);if(ms)sub+='<br>all mercenaries alive: '+fm(Math.min(ms.f,av.f));      // 26.15.2
 }
   return'<div data-kt="1"'+(eoMany?' data-act="eopen"':'')+' class="stt std"><div class="stl"><span class="eph">'+epImg(EP,'epi')+'<span><b>'+esc(EP.n).replace('/','/<wbr>')+'</b>'+eoCar+'</span></span></div><div class="stv">'+v+'</div><div class="sts">'+sub+'</div></div>'}
 // the same army as a killshot: in the 3- and 4-stack modes the score tile also tells what a killshot hit with these stacks scores (average, 95 % range, the state it kills from)
