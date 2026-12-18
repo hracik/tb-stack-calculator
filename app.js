@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.16.0';
+const APP_VERSION='26.16.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -814,7 +814,7 @@ function parseKrappy(txt){      // the short text -> the same object the first (
     else if(k=='Tx')r.tx=w;
     else if(k=='S')r.bsN=Math.min(4,Math.max(1,parseInt(w)||1));      // 26.12.1 the bonus sets
     else if(/^[2-4]\./.test(k)&&Object.prototype.hasOwnProperty.call(ids,k.slice(2))&&/^(bh|bs|dh|dd|ds)_/.test(ids[k.slice(2)]))((r.bsv=r.bsv||{})[k[0]]=r.bsv[k[0]]||{})[ids[k.slice(2)]]=w;      // 26.11.1 the tiers off inside a range
-    else if(k=='x')r.xt=(w.match(/.{2}/g)||[]).map(c=>xmap()[c]).filter(Boolean);      // 26.11.4 the troops whose on / off differs from a new tab      // codes (lower case and digits only) or, as before, names
+    else if(k=='x')r.xt=(w.toLowerCase().match(/.{2}/g)||[]).map(c=>xmap()[c]).filter(Boolean);      // 26.16.1 lower case: a screenshot import reads 2u as 2U      // 26.11.4 the troops whose on / off differs from a new tab      // codes (lower case and digits only) or, as before, names
     else if(k=='mo')r.mode=w;
     else if(k=='en')r.enemy=w;
     else if(k=='lp')r.lp=w;
@@ -893,9 +893,11 @@ function ocrClean(raw){
   const out=[],bad=[],drop=[];
   for(const tk of t.match(/\S+/g)||[]){
     const i=tk.indexOf('=');if(i<1)continue;
-    const kr=tk.slice(0,i),mp=kr.match(/^([2-4])[.,](.+)$/),k0=(mp?mp[2]:kr).replace(/^[^A-Za-z]+/,''),k=canon(k0);      // 26.12.1 2.hG: a bonus of set 2let w=tk.slice(i+1).replace(/[|\[\]{}()<>,;:]+$/,'');
+    const kr=tk.slice(0,i),mp=kr.match(/^([2-4])[.,](.+)$/),k0=(mp?mp[2]:kr).replace(/^[^A-Za-z]+/,''),k=canon(k0);      // 26.12.1 2.hG: a bonus of set 2
+    let w=tk.slice(i+1).replace(/[|\[\]{}()<>,;:]+$/,'');
     if(!k){drop.push(tk);continue}
     if(num[k]){const f=w.replace(/[Oo]/g,'0').replace(/[lI|!]/g,'1').replace(/[Ss]/g,'5').replace(/B/g,'8').replace(/[^0-9.]/g,'');if(/^\d+(\.\d+)?$/.test(f)){if(f!==w)bad.push(k+'='+f+' (read as '+w+')');w=f}else bad.push(tk)}
+    else if(k=='x'){w=w.toLowerCase();const cs=w.match(/.{1,2}/g)||[];if(cs.some(c=>c.length<2||!xmap()[c]))bad.push(tk)}      // 26.16.1 the troop codes: lower case (the OCR reads 2u as 2U), a code that names no troop is not sure
     else if(k=='T'||k=='Tx'){const f=w.toUpperCase().replace(/[^ESGM1-9]/g,'');if(!/^([ESGM][1-9]+)+$/.test(f))bad.push(tk);w=f||w}
     out.push((mp?mp[1]+'.':'')+k+'='+w)}
   return{text:'Krappy Calculator v'+(ver||APP_VERSION.split('.').slice(0,2).join('.'))+'\n'+out.join(' ')+'\n',n:out.length,bad,drop}}
