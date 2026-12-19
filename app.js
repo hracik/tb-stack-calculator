@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.18.0';
+const APP_VERSION='26.18.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2558,7 +2558,9 @@ function ksF(P,L,EP,lam){
   if(KSG.k!=key){const sg=ksSg(P,L,EP),z=1.96,gs=[...new Set([Math.max(0.8,1-z*sg),1,Math.min(1.28,1+z*sg)].map(x=>Math.round(x*1e4)/1e4))].sort((a,b)=>a-b),fs=[];let best=0;for(const l of gs){const r=killState({...P,dmgScale:(P.dmgScale||1)*l},L,EP,0,true);best=Math.max(best,r?r.f:0);fs.push(best)}KSG={k:key,g:gs,f:fs}}      // 23.9.36 only 3 luck levels: the 95 % bad roll, the average, the 95 % good roll (was up to 25 levels, ~800 battles); a rolled fight in between is interpolated, more luck is never worse
   const g=KSG.g,f=KSG.f;if(g.length==1||lam<=g[0])return f[0];if(lam>=g[g.length-1])return f[f.length-1];
   let i=0;while(g[i+1]<lam)i++;return f[i]+(f[i+1]-f[i])*(lam-g[i])/(g[i+1]-g[i])}
-function ksCps(P,L,EP){const key=EP.n+'|'+L.map(s=>s.name+':'+s.n).join(',')+'|'+JSON.stringify([P.hG,P.sG,P.ddA,P.dsA,P.enemy>4]);if(KSC.k!=key)KSC={k:key,cps:epicPath(P,L,EP)};return KSC.cps}
+// 26.18.1 the wear-down before our hit (the other players' hits) is built from our army WITHOUT the mercenaries (the user): switching a mercenary on or off no longer changes how the epic is worn down, so it can not move the Killshot to another state; our own hit still fights with every troop we chose, mercenaries included. An army of mercenaries only keeps them for the wear-down
+const wdL=L=>{const a=L.filter(s=>!(TRN[s.name]&&TRN[s.name].pool=='U'));return a.length?a:L};
+function ksCps(P,L,EP){const W=wdL(L),key=EP.n+'|'+W.map(s=>s.name+':'+s.n).join(',')+'|'+JSON.stringify([P.hG,P.sG,P.ddA,P.dsA,P.enemy>4]);if(KSC.k!=key)KSC={k:key,cps:epicPath(P,W,EP)};return KSC.cps}
 let KSM=new Map();
 function killState(P,L,EP,dice,fast){
   if(!EP||!EP.wd)return null;      // no wear-down army given for this epic: no Killshot, no score
@@ -2611,11 +2613,11 @@ function ksMerc(P,L,EP){
     safe=r=>!r.ev.some(e=>(e.t=='w'||e.t=='e')&&mi.includes(e.i)),
     ok=c=>{const E=mk(c),a=epicSimS(P,L,E,false,null,null,'o'),b=epicSimS(P,L,E,false,null,null,'e');return(a.td+b.td)/2>=c.left*(1-1e-6)&&safe(a)&&safe(b)};
   let r=null;
-  const av=killState(P,L,EP);let lo=-1;
-  if(av&&cand.length){for(let i=Math.max(0,cand.findIndex(c=>c.left<=av.left*(1+1e-9)));i>=0&&i<cand.length;i++)if(ok(cand[i])){lo=i;break}}      // 26.16.2 from the Killshot state down, the FIRST state that is safe: whether a mercenary is hit is not steady along the way (the user's export with Jago: safe at 10.9 M, hit at 10.75 - 10.0 M, safe again below), so a halving search could stop at a much smaller state
-  if(lo>=0){
-    let c=cand[lo];if(lo>0){let A=cand[lo-1],B=c;for(let k=0;k<12;k++){const hp=A.hp.map((x,i)=>(x+B.hp[i])/2),m={hp,left:hp.reduce((q,x)=>q+x,0)};if(ok(m))B=m;else A=m}c=B}      // between the grid points, as the Killshot
-    r={f:c.left/tot,left:c.left,K,alive:al(c)}}
+  const av=killState(P,L,EP),mid=(A,B,t)=>{const hp=A.hp.map((x,j)=>x+(B.hp[j]-x)*t);return{hp,left:hp.reduce((q,x)=>q+x,0)}};let A=null,B=null;
+  if(av&&cand.length){const i0=Math.max(0,cand.findIndex(c=>c.left<=av.left*(1+1e-9)));
+    scan:for(let i=i0;i<cand.length;i++){const S=i>0?cand[i-1]:null;for(let k=S?1:8;k<=8;k++){const c=k<8?mid(S,cand[i],k/8):cand[i];if(ok(c)){B=c;A=!S?null:k>1?mid(S,cand[i],(k-1)/8):S;break scan}}}}      // 26.18.1 eight steps between the grid points: whether a mercenary is hit jumps back and forth along the way (safe windows narrower than the grid), and a grid this coarse missed them, so an added mercenary could lower the heart      // 26.16.2 from the Killshot state down, the FIRST state that is safe: whether a mercenary is hit is not steady along the way (the user's export with Jago: safe at 10.9 M, hit at 10.75 - 10.0 M, safe again below), so a halving search could stop at a much smaller state
+  if(B){if(A)for(let k=0;k<10;k++){const m=mid(A,B,0.5);if(ok(m))B=m;else A=m}      // then halving between the last state hit and the first safe one
+    r={f:B.left/tot,left:B.left,K,alive:al(B)}}
   if(KSM.size>150)KSM=new Map();KSM.set(key,r);return r}
 // the range of the killshot: the same army, many rolled fights; each one finds the biggest state it kills (the 95 % range of those, and the average fight)
 function ksRange(P,L,EP){      // the 95 % range: the average fight tells how much the dice can move the damage (statistics: the spread of double damage and double strikes over all its strikes); a 95 % bad roll is 1.96 spreads below average, a 95 % good roll the same above; for each, the biggest state the army kills
