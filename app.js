@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.17.0';
+const APP_VERSION='26.17.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -2611,7 +2611,9 @@ function ksMerc(P,L,EP){
     safe=r=>!r.ev.some(e=>(e.t=='w'||e.t=='e')&&mi.includes(e.i)),
     ok=c=>{const E=mk(c),a=epicSimS(P,L,E,false,null,null,'o'),b=epicSimS(P,L,E,false,null,null,'e');return(a.td+b.td)/2>=c.left*(1-1e-6)&&safe(a)&&safe(b)};
   let r=null;
-  if(cand.length&&ok(cand[cand.length-1])){let lo=0,hi=cand.length-1;while(lo<hi){const m=(lo+hi)>>1;if(ok(cand[m]))hi=m;else lo=m+1}
+  const av=killState(P,L,EP);let lo=-1;
+  if(av&&cand.length){for(let i=Math.max(0,cand.findIndex(c=>c.left<=av.left*(1+1e-9)));i>=0&&i<cand.length;i++)if(ok(cand[i])){lo=i;break}}      // 26.16.2 from the Killshot state down, the FIRST state that is safe: whether a mercenary is hit is not steady along the way (the user's export with Jago: safe at 10.9 M, hit at 10.75 - 10.0 M, safe again below), so a halving search could stop at a much smaller state
+  if(lo>=0){
     let c=cand[lo];if(lo>0){let A=cand[lo-1],B=c;for(let k=0;k<12;k++){const hp=A.hp.map((x,i)=>(x+B.hp[i])/2),m={hp,left:hp.reduce((q,x)=>q+x,0)};if(ok(m))B=m;else A=m}c=B}      // between the grid points, as the Killshot
     r={f:c.left/tot,left:c.left,K,alive:al(c)}}
   if(KSM.size>150)KSM=new Map();KSM.set(key,r);return r}
