@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.18.1';
+const APP_VERSION='26.18.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1909,6 +1909,11 @@ function allocMonsters(P,Mo,real,eq,o){
   const aHP=Math.min(...real.map(s=>tot(s.n,s.hp))),aSP=Math.min(...refSP.map(s=>tot(s.n,su(s))));
   const capHP=o?o.capHP:isFinite(aHP)?aHP-1:Infinity,capSP=o?o.capSP:isFinite(aSP)?aSP-1:Infinity;      // no gap: the monsters go right after the army, at least 1 below its smallest total (14.3: no tie)
   const tiers=[...new Set(Mo.map(s=>s.r))];
+  if(tiers.length&&o&&o.fullIfRoom&&tiers.length>=3){      // 26.18.2 Renegades (the user): the lowest tier is a partial one only when the Dominance runs out - first every tier is tried as a full one (the same health level); when the Dominance reaches for all of them, that is the army. Before, the lowest tier always stayed below the weakest other monster stack (an M9 stack of 4 units held M3 far below the level, with most of the Dominance unused)
+    weights(Mo,eq,d);let left=P.capM,allFull=true;
+    [...new Set(Mo.map(s=>+s.r.slice(1)))].sort((a,b)=>b-a).forEach(t=>{const arr=Mo.filter(s=>+s.r.slice(1)==t);if(!fill(arr,left,capHP,capSP))allFull=false;left-=usedOf(arr)});
+    if(allFull){chain(Mo,eq,capHP,capSP);return}
+    Mo.forEach(s=>s.n=0)}      // the Dominance runs out: the lowest tier is the partial one, as before
   if(tiers.length){
     // highest tier first; the lowest tier takes what is left and has the least health
     const low=tiers.length>=3?tiers.reduce((a,g)=>+g.slice(1)<+a.slice(1)?g:a):null;   // only with 3 or more monster tiers; with 1 or 2 tiers every tier is a full one
@@ -2205,7 +2210,7 @@ function allocRen(P,live){                 // Renegades (14.8, 14.14, 14.16): th
   // when dominance runs out the lowest monster tier is smaller and so dies last.
   const restA=rest.filter(s=>s.n>0);
   const level=lv0!=null?lv0:restA.length?Math.min(...restA.map(s=>tot(s.n,s.hp))):lowBuf()-1,capS=S16();      // 26.9.2 the cut mode: the level before the lowest tiers gave way
-  allocMonsters(P,Mo,[],true,{d:0,capHP:level,capSP:isFinite(capS)?capS-1:Infinity});
+  allocMonsters(P,Mo,[],true,{d:0,capHP:level,capSP:isFinite(capS)?capS-1:Infinity,fullIfRoom:true});      // 26.18.2 fullIfRoom: the lowest tier is partial only when the Dominance runs out
   msFix(true);      // 26.12.1 the monsters too
   return{A,Mo};
 }
