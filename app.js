@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.19.1';
+const APP_VERSION='26.19.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -601,6 +601,7 @@ function drawSO(st,P){LASTSO=[st,P];const open=OVK==='die';
 // ---- tabs: each tab stores every input, the tier checkboxes and the kill order ----
 const KEY='sc_tabs_v6';      // NEVER change this name: a new name would hide every number the users have saved
 const DEFCAT=['Melee','Ranged','Mounted','Flying'];
+let FORMD=null;      // 26.19.2 the data of the tab whose numbers are in the boxes now (set by load and save): the boxes can only be saved into that tab
 let LSLAST=null,tabs=null,active=0,IMP=null,ready=false,delPending=false,DEF=null,XS=new Set(),SO=[],CALCT=0,CALCMS=0,SAVET=0;      // CALCT = the timer of the calculation that waits for the typing to stop, CALCMS = how long the last calculation took, SAVET = the timer of the saving
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -638,10 +639,18 @@ function load(d){
   $('mode').value=d.mode||'max';$('enemy').value=d.enemy||'4';LASTE=d.le?{...d.le}:{mode:'max',enemy:'4'};LASTP=d.lp||'cp';
   CMPV=d.cmp&&typeof d.cmp=='object'?{...d.cmp}:{};CMPK='';      // the units typed in Compare belong to the tab
   BACT=0;BSETS=[bsRead(),...[0,1,2].map(i=>Array.isArray(d.bs)&&d.bs[i]&&typeof d.bs[i]=='object'?{...d.bs[i]}:null)];{const f=BSETS.slice(1).filter(Boolean);BSETS=[BSETS[0],...f,null,null,null].slice(0,4)}      // 26.12.1 a tab opens on set 1
+  FORMD=d;
 }
 function save(q){      // q = true: only store, do not schedule the account sync (the sync itself calls it so)
   if(!ready)return;
-  tabs[active].data=snap();
+  if(FORMD&&tabs[active]&&tabs[active].data!==FORMD){      // 26.19.2 the tab guard (the user: tab 2 suddenly held tab 1's numbers): the boxes hold another tab than the open one, so they are NOT written into the open tab; they go to the tab they came from (when it is still there), the open tab is shown again, and the mix-up is noted for the admin (sc_tabguard)
+    const j=tabs.findIndex(t=>t.data===FORMD),g={t:Date.now(),from:j>=0?tabs[j].name:'?',to:tabs[active].name,st:String(new Error().stack||'').split('\n').slice(1,6).map(x=>x.trim()).join(' | ').slice(0,400)};
+    try{const a=JSON.parse(localStorage.getItem('sc_tabguard')||'[]');a.push(g);localStorage.setItem('sc_tabguard',JSON.stringify(a.slice(-10)))}catch(e){}
+    try{console.warn('Tab guard',g)}catch(e){}
+    if(j>=0)tabs[j].data=snap();
+    load(tabs[active].data);setTimeout(()=>{drawTabs();calc()},0);
+  }
+  tabs[active].data=snap();FORMD=tabs[active].data;
   if(IMP)return;      // an admin is viewing another user's tabs: they live only in memory, nothing is stored and nothing is synced
   try{const str=JSON.stringify({tabs,active,ver:3});localStorage.setItem(KEY,str);LSLAST=str}catch(e){}
   if(q!==true&&FB.key&&aSes()&&!SY.conf){clearTimeout(SY.t);SY.pend=true;SY.t=setTimeout(syncNow,2500)}      // signed in: the account is updated 2.5 s after the last change (SY.pend: a change waits to be sent, 26.19.1)
@@ -685,7 +694,7 @@ function lsPull(){
 window.addEventListener('storage',e=>{if(e.key===KEY)lsPull()});
 function switchTab(i){if(i==active)return;save();active=i;delPending=false;load(tabs[i].data);drawTabs();refresh()}
 function addTab(){save();tabs.push({name:newName(),data:clone(BLANK)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh()}
-function dupTab(){save();const src=tabs[active];tabs.splice(active+1,0,{name:src.name+' copy',data:clone(src.data)});active++;delPending=false;drawTabs();refresh()}
+function dupTab(){save();const src=tabs[active];tabs.splice(active+1,0,{name:src.name+' copy',data:clone(src.data)});active++;FORMD=tabs[active].data;delPending=false;drawTabs();refresh()}      // the boxes now belong to the copy (the same numbers)
 function delTab(){tabs.splice(active,1);active=Math.min(active,tabs.length-1);delPending=false;load(tabs[active].data);drawTabs();refresh()}
 function rename(i){
   const b=document.querySelector(`.tab[data-t="${i}"]`);if(!b)return;
@@ -1072,7 +1081,9 @@ function drawSum(){      // admin: the summary of the accounts, from the same li
   const now=Date.now(),W=h=>now-h*3600000,n=(k,h,p)=>ADM.list.filter(u=>{const d=u[k]&&Date.parse(u[k]);return d&&(p?d<W(h)&&d>=W(2*h):d>=W(h))}).length;
   const D=(k,h)=>{const c=n(k,h),p=n(k,h,1),d=c-p;return '<div class="std'+(d>0?' up':d<0?' dn':'')+'">'+(d>0?'▲ +':d<0?'▼ −':'= ')+(d?Math.abs(d):'0')+' vs previous '+(h==24?'24 hours':'7 days')+' ('+p+')</div>'};
   const T=(l,v,x,d)=>'<div class="stt"'+(x?' style="'+x+'"':'')+'><div class="stl">'+l+'</div><div class="stv">'+v+'</div>'+(d||'')+'</div>';
-  b.innerHTML='<div class="stg" style="margin:0 0 8px">'+T('Users in total',ADM.list.length,'grid-column:1/-1')+T('New · 24 hours',n('c',24),'',D('c',24))+T('Active · 24 hours',n('t',24),'',D('t',24))+T('New · 7 days',n('c',168),'',D('c',168))+T('Active · 7 days',n('t',168),'',D('t',168))+'</div>'}
+  let tg=[];try{tg=JSON.parse(localStorage.getItem('sc_tabguard')||'[]')}catch(e){}      // 26.19.2 the tab guard's notes of this browser (admin only, English)
+  const tgl=tg.length?'<div class="mu">Tab guard in this browser: '+tg.length+' mix-up'+(tg.length>1?'s':'')+' stopped. Last: '+esc(new Date(tg[tg.length-1].t).toLocaleString())+', the boxes of "'+esc(tg[tg.length-1].from)+'" kept out of "'+esc(tg[tg.length-1].to)+'" ('+esc(tg[tg.length-1].st)+')</div>':'';
+  b.innerHTML=tgl+'<div class="stg" style="margin:0 0 8px">'+T('Users in total',ADM.list.length,'grid-column:1/-1')+T('New · 24 hours',n('c',24),'',D('c',24))+T('Active · 24 hours',n('t',24),'',D('t',24))+T('New · 7 days',n('c',168),'',D('c',168))+T('Active · 7 days',n('t',168),'',D('t',168))+'</div>'}
 function drawUL(){
   const b=$('aul');if(!b)return;const s=aSes(),q=ADM.q.trim().toLowerCase();
   const L=(ADM.list||[]).filter(u=>(!s||u.uid!==s.uid)&&(!q||(u.name+' '+u.email+' '+u.uid).toLowerCase().includes(q)));
