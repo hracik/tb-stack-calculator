@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.19.3';
+const APP_VERSION='26.20.0';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1031,7 +1031,8 @@ function astRow(){      // the sync state of the account as a status row: an ico
   const busy=/^Syncing/.test(SY.st),ic=busy?sv('<g><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite"/></g>'):SY.err?sv('<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'):sv('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>');
   return '<div class="mu ast'+(SY.err?' er':busy?'':' ok')+'" id="ast" role="status">'+ic+'<span>'+esc(SY.st)+'</span></div>'}
 function aState(txt,err){SY.st=txt||'';SY.err=!!err;drawTabs();drawAP()}
-function aDone(rev,h,txt,bs){SY.rt=0;const s=aSes();if(s){s.rev=rev;s.h=h;aSet(s);if(bs)baseSet(s.uid,bs);const m=aRec();m[s.uid]={rev,h};try{localStorage.setItem('sc_acct_rec',JSON.stringify(m))}catch(e){}}SY.at=Date.now();aState(txt||'Saved to the account '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.')}
+function aDone(rev,h,txt,bs){SY.rt=0;const s=aSes();if(s){s.rev=rev;s.h=h;aSet(s);if(bs)baseSet(s.uid,bs);const m=aRec();m[s.uid]={rev,h};try{localStorage.setItem('sc_acct_rec',JSON.stringify(m))}catch(e){}}SY.at=Date.now();aState(txt||'Saved to the account '+atm()+'.')}
+const atm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'\u2060';      // 26.20.0 the time of a sync message; the invisible joiner keeps the full stop out of the number, so a 24-hour time (23:47.) is translated too (before, only 11:47 PM was)
 const aName=s=>s.name||s.email;
 const ALOST=['INVALID_REFRESH_TOKEN','TOKEN_EXPIRED','USER_NOT_FOUND','USER_DISABLED','UNAUTHENTICATED','NOSES'];
 function aFail(e){
@@ -1047,7 +1048,7 @@ async function syncNow(){
     const tok=await aToken();if(!SY.pf){await aProfile(tok);SY.pf=true}
     const r=await fsGet(tok,s.uid);
     lsPull();save(true);const lh=aHash(),lb=bSnap(tabs),pay=aPay();SY.role=r.role||'user';SY.hasRole=!!r.role;      // 25.2.1 the open tab's boxes go into tabs AFTER the account is read: what was typed while waiting counts as a change of this browser, so it is never overwritten. 26.19.3 what is sent and its base are taken now, before any wait
-    const tm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const tm=atm;
     if(!r.exists)aDone(await fsPut(tok,s.uid,pay,null),lh,null,lb);
     else if(s.rev&&r.rev===s.rev){if(lh!==s.h||!baseGet(s.uid))aDone(await fsPut(tok,s.uid,pay,r.rev),lh,null,lb);else if(!aProfOk(r))aDone(await fsPut(tok,s.uid,null,r.rev),lh,null,lb);else aDone(r.rev,lh,SY.st&&/^Saved/.test(SY.st)?SY.st:'Up to date.',lb)}      // the account did not change since the last sync
     else{      // the account changed (another device), or this browser has not synced yet
