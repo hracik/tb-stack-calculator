@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.19.2';
+const APP_VERSION='26.19.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -602,6 +602,14 @@ function drawSO(st,P){LASTSO=[st,P];const open=OVK==='die';
 const KEY='sc_tabs_v6';      // NEVER change this name: a new name would hide every number the users have saved
 const DEFCAT=['Melee','Ranged','Mounted','Flying'];
 let FORMD=null;      // 26.19.2 the data of the tab whose numbers are in the boxes now (set by load and save): the boxes can only be saved into that tab
+let FORMS=null;      // 26.19.3 the boxes as last loaded or saved (JSON): only a real change replaces the numbers of the tab, so opening or switching tabs never counts as a change
+// 26.19.3 every tab has an id of its own (it never changes: rename, move, sync); the sync and the pages of one browser find a tab by it, never by its name or place
+const tid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const DEVK=/Mobi|Android|iPhone|iPad|iPod/i.test((typeof navigator!='undefined'&&navigator.userAgent)||'')?'phone':'PC';      // the kind of device that last changed a tab (dv): names the second copy when the same tab was changed on two devices
+function tabIds(a,ref){      // every tab gets an id: a tab without one takes the id of a tab of ref with the same name (not taken yet), else a new one; a repeated id gets a new one
+  const used=new Set(a.filter(t=>t&&t.id).map(t=>t.id));
+  a.forEach(t=>{if(t.id)return;const m=ref&&ref.find(x=>x&&x.id&&!used.has(x.id)&&x.name===t.name);t.id=m?m.id:tid();used.add(t.id)});
+  const seen=new Set();a.forEach(t=>{if(seen.has(t.id))t.id=tid();seen.add(t.id)});return a}
 let LSLAST=null,tabs=null,active=0,IMP=null,ready=false,delPending=false,DEF=null,XS=new Set(),SO=[],CALCT=0,CALCMS=0,SAVET=0;      // CALCT = the timer of the calculation that waits for the typing to stop, CALCMS = how long the last calculation took, SAVET = the timer of the saving
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -639,7 +647,7 @@ function load(d){
   $('mode').value=d.mode||'max';$('enemy').value=d.enemy||'4';LASTE=d.le?{...d.le}:{mode:'max',enemy:'4'};LASTP=d.lp||'cp';
   CMPV=d.cmp&&typeof d.cmp=='object'?{...d.cmp}:{};CMPK='';      // the units typed in Compare belong to the tab
   BACT=0;BSETS=[bsRead(),...[0,1,2].map(i=>Array.isArray(d.bs)&&d.bs[i]&&typeof d.bs[i]=='object'?{...d.bs[i]}:null)];{const f=BSETS.slice(1).filter(Boolean);BSETS=[BSETS[0],...f,null,null,null].slice(0,4)}      // 26.12.1 a tab opens on set 1
-  FORMD=d;
+  FORMD=d;FORMS=JSON.stringify(snap());
 }
 function save(q){      // q = true: only store, do not schedule the account sync (the sync itself calls it so)
   if(!ready)return;
@@ -650,8 +658,16 @@ function save(q){      // q = true: only store, do not schedule the account sync
     if(j>=0)tabs[j].data=snap();
     load(tabs[active].data);setTimeout(()=>{drawTabs();calc()},0);
   }
-  tabs[active].data=snap();FORMD=tabs[active].data;
+  const d=snap(),js=JSON.stringify(d),chg=js!==FORMS;
+  if(chg){tabs[active].data=d;tabs[active].dv=DEVK;FORMD=d;FORMS=js}      // 26.19.3 only a real change replaces the tab's numbers
   if(IMP)return;      // an admin is viewing another user's tabs: they live only in memory, nothing is stored and nothing is synced
+  {let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}      // 26.19.3 another page of this browser stored since this page last read (a page left in the background, its storage event missed): its tabs are taken and only this page's open tab goes into them (when it was changed here), so an old copy of the other tabs is never written back
+   if(raw&&LSLAST!==null&&raw!==LSLAST){let r=null;try{r=JSON.parse(raw)}catch(e){}
+     if(r&&Array.isArray(r.tabs)&&r.tabs.length){const mine=tabs[active],nt=tabIds(r.tabs,tabs);let k=nt.findIndex(t=>t.id===mine.id);
+       if(chg){if(k>=0)nt[k]={...nt[k],data:mine.data,dv:mine.dv};else{nt.push(mine);k=nt.length-1}}
+       tabs=nt;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;
+       if(!chg||k<0)load(tabs[active].data);else{FORMD=tabs[active].data;FORMS=js}
+       setTimeout(()=>{drawTabs();calc()},0)}}}
   try{const str=JSON.stringify({tabs,active,ver:3});localStorage.setItem(KEY,str);LSLAST=str}catch(e){}
   if(q!==true&&FB.key&&aSes()&&!SY.conf){clearTimeout(SY.t);SY.pend=true;SY.t=setTimeout(syncNow,2500)}      // signed in: the account is updated 2.5 s after the last change (SY.pend: a change waits to be sent, 26.19.1)
 }
@@ -688,13 +704,13 @@ function lsPull(){
   if(IMP||!ready)return;let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){return}
   if(!raw||raw===LSLAST)return;LSLAST=raw;let r=null;try{r=JSON.parse(raw)}catch(e){return}
   if(!r||!Array.isArray(r.tabs)||!r.tabs.length||JSON.stringify(r.tabs)===JSON.stringify(tabs))return;
-  const cur=tabs[active]&&tabs[active].name,k=tabs?r.tabs.findIndex(t=>t.name===cur):-1;
-  tabs=r.tabs;active=k>=0?k:Math.min(Math.max(0,r.active|0),tabs.length-1);delPending=false;load(tabs[active].data);drawTabs();refresh();
+  const cur=tabs[active],nt=tabIds(r.tabs,tabs);let k=cur?nt.findIndex(t=>t.id===cur.id):-1;if(k<0&&cur)k=nt.findIndex(t=>t.name===cur.name);      // 26.19.3 the open tab is found by its id
+  tabs=nt;active=k>=0?k:Math.min(Math.max(0,r.active|0),tabs.length-1);delPending=false;load(tabs[active].data);drawTabs();refresh();
 }
 window.addEventListener('storage',e=>{if(e.key===KEY)lsPull()});
 function switchTab(i){if(i==active)return;save();active=i;delPending=false;load(tabs[i].data);drawTabs();refresh()}
-function addTab(){save();tabs.push({name:newName(),data:clone(BLANK)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh()}
-function dupTab(){save();const src=tabs[active];tabs.splice(active+1,0,{name:src.name+' copy',data:clone(src.data)});active++;FORMD=tabs[active].data;delPending=false;drawTabs();refresh()}      // the boxes now belong to the copy (the same numbers)
+function addTab(){save();tabs.push({id:tid(),name:newName(),data:clone(BLANK)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh()}
+function dupTab(){save();const src=tabs[active];tabs.splice(active+1,0,{id:tid(),name:src.name+' copy',data:clone(src.data),dv:DEVK});active++;FORMD=tabs[active].data;delPending=false;drawTabs();refresh()}      // the boxes now belong to the copy (the same numbers)
 function delTab(){tabs.splice(active,1);active=Math.min(active,tabs.length-1);delPending=false;load(tabs[active].data);drawTabs();refresh()}
 function rename(i){
   const b=document.querySelector(`.tab[data-t="${i}"]`);if(!b)return;
@@ -860,7 +876,7 @@ function importText(txt){
   {const LP=['cp','cpd','lava','arena','pvpmax','ren'];d.lp=LP.includes(r.lp)?r.lp:d.atk=='players'&&LP.includes(d.mode)?d.mode:'cp'}      // 26.11.1 no le / lp: the view's own mode
   let nm=typeof r.name=='string'&&r.name.trim()?r.name.trim().slice(0,24):'Imported';const base=nm;let k=2;
   while(tabs.some(t=>t.name===nm))nm=base.slice(0,20)+' '+k++;
-  save();tabs.push({name:nm,data:d});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
+  save();tabs.push({id:tid(),name:nm,data:d,dv:DEVK});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
   return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”.'};
 }
 function xRead(){
@@ -964,19 +980,49 @@ async function fsPut(tok,uid,str,rev){      // rev = the version this browser la
   catch(e){if(e.st=='FAILED_PRECONDITION'||e.st=='ABORTED'||e.st=='ALREADY_EXISTS'||e.http==409||e.http==412)e.conflict=true;throw e}
 }
 const aProfOk=r=>{const s=aSes();return !s||(r.name===(s.name||'')&&r.email===(s.email||'')&&!!r.role)};      // the document already holds the current name, e-mail and a role
-const aPay=()=>JSON.stringify({v:1,active,tabs});
-const aHash=()=>xhash(JSON.stringify(tabs));
+const aPay=(t=tabs)=>JSON.stringify({v:2,active,tabs:t.map(x=>({id:x.id,name:x.name,data:x.data,dv:x.dv}))});      // 26.19.3 v2: every tab with its id (and dv); an older page reads name and data only
+const lhash=a=>xhash(JSON.stringify(a.map(t=>({name:t.name,data:t.data}))));      // the names and the numbers only (the same hash as before ids existed, so an older sync record still matches)
+const aHash=()=>lhash(tabs);
+// 26.19.3 the base: what the account held at this browser's last sync, per tab (id -> hash of the name and of the numbers) and the order. With it every sync is a three-way merge (tMerge): a tab changed only on one side is taken from that side, a tab changed on both sides is kept twice, nothing is ever overwritten
+const BKEY='sc_acct_base',tH=t=>({n:xhash(t.name),d:xhash(JSON.stringify(t.data))});
+const bSnap=a=>{const t={};a.forEach(x=>{t[x.id]=tH(x)});return{o:a.map(x=>x.id),t}};      // taken at the moment the tabs are sent or taken (what is typed later is not in it)
+function baseGet(uid){try{return(JSON.parse(localStorage.getItem(BKEY)||'{}')||{})[uid]||null}catch(e){return null}}
+function baseSet(uid,b){try{const m=JSON.parse(localStorage.getItem(BKEY)||'{}')||{};m[uid]=b;localStorage.setItem(BKEY,JSON.stringify(m))}catch(e){}}
+const cpName=(nm,dv)=>{const x=' · '+(dv||'other');return nm.slice(0,24-x.length)+x};
+function tMerge(L,R,B,openId){      // L = this browser, R = the account, B = the base; returns the merged tabs and how many tabs were kept twice
+  const Lm=new Map(L.map(t=>[t.id,t])),Rm=new Map(R.map(t=>[t.id,t])),bt=B.t||{},res=new Map(),cps=new Map();let n=0;
+  const same=(x,b)=>{const h=tH(x);return !!b&&h.n===b.n&&h.d===b.d};
+  for(const id of new Set([...R.map(t=>t.id),...L.map(t=>t.id)])){
+    const l=Lm.get(id),r=Rm.get(id),b=bt[id];
+    if(l&&r){const hl=tH(l),hr=tH(r),name=b&&hl.n===b.n?r.name:l.name;      // renamed here: this name, else the account's
+      if(hl.d===hr.d||(b&&hr.d===b.d)){res.set(id,{...l,name});continue}      // the same numbers, or only this browser changed them
+      if(b&&hl.d===b.d){res.set(id,{...r,name});continue}      // only the other device changed them
+      n++;const keepL=id===openId,k=keepL?l:r,o=keepL?r:l;      // changed on both: the open tab keeps this browser's numbers, any other tab the account's; the other numbers become a tab of their own right behind it
+      res.set(id,{...k,name});cps.set(id,{id:tid(),name:cpName(name,o.dv),data:o.data,dv:o.dv})}
+    else if(l){if(!same(l,b))res.set(id,l)}      // the other device deleted it: gone, unless it changed here since
+    else if(!same(r,b))res.set(id,r)}      // deleted here: gone, unless it changed on the other device since
+  const has=id=>res.has(id),lo=L.map(t=>t.id).filter(has),ro=R.map(t=>t.id).filter(has),bo=(B.o||[]).filter(has);
+  const lc=lo.filter(id=>bo.includes(id)),bc=bo.filter(id=>lo.includes(id)),pr=JSON.stringify(lc)===JSON.stringify(bc)?ro:lo,sc=pr===ro?lo:ro,ord=pr.slice();      // the order: the account's, unless the tabs were moved here
+  sc.forEach((id,i)=>{if(ord.includes(id))return;let j=i-1;while(j>=0&&!ord.includes(sc[j]))j--;ord.splice(j>=0?ord.indexOf(sc[j])+1:0,0,id)});      // a tab new on one side stands behind the tab it stood behind there
+  const out=[];ord.forEach(id=>{out.push(res.get(id));if(cps.has(id))out.push(cps.get(id))});
+  if(!out.length)out.push({id:tid(),name:'Tab 1',data:clone(BLANK)});
+  return{tabs:out,n}}
+function aTake(nt){      // merged or taken tabs become this browser's tabs: the open tab stays open (by its id); its boxes are loaded again only when its numbers changed
+  const cur=tabs[active],k=cur?nt.findIndex(t=>t.id===cur.id):-1;aBak();
+  tabs=nt;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;
+  if(k<0||tabs[active].data!==cur.data)load(tabs[active].data);else FORMD=tabs[active].data;
+  drawTabs();refresh();save(true)}
 function aParse(str){      // the account's text -> {tabs, active}, only well-formed tabs
   try{const o=JSON.parse(str);if(!o||!Array.isArray(o.tabs))return null;
-    const t=o.tabs.filter(x=>x&&typeof x.name=='string'&&x.data&&typeof x.data=='object').slice(0,100).map(x=>({name:x.name.slice(0,24),data:x.data}));
+    const t=o.tabs.filter(x=>x&&typeof x.name=='string'&&x.data&&typeof x.data=='object').slice(0,100).map(x=>{const y={name:x.name.slice(0,24),data:x.data};if(typeof x.id=='string'&&x.id.length<40)y.id=x.id;if(x.dv=='phone'||x.dv=='PC')y.dv=x.dv;return y});      // 26.19.3 the id and dv are kept
     return t.length?{tabs:t,active:Math.min(Math.max(0,o.active|0),t.length-1)}:null}catch(e){return null}
 }
 const tabsBlank=()=>tabs.every(t=>JSON.stringify(t.data&&t.data.vals)===JSON.stringify(BLANK.vals)&&JSON.stringify(t.data&&t.data.chk)===JSON.stringify(BLANK.chk));      // every tab of this browser still holds the blank values: nothing of its own to lose
 const aBak=()=>{try{localStorage.setItem('sc_tabs_bak',localStorage.getItem(KEY)||'')}catch(e){}};      // the tabs of this browser, once, before the account's tabs replace them
-function aApply(rem){const cur=tabs[active]&&tabs[active].name;aBak();tabs=rem.tabs.map(t=>({name:t.name,data:t.data}));const k=cur==null?-1:tabs.findIndex(t=>t.name===cur);active=k>=0?k:rem.active;delPending=false;load(tabs[active].data);drawTabs();refresh();save(true)}      // 25.2.1 the open tab stays open (found by its name); the other device's open tab is taken only when this one is gone
+function aApply(rem){const cur=tabs[active];aBak();tabs=tabIds(rem.tabs.map(t=>({...t})),tabs);let k=cur?tabs.findIndex(t=>t.id===cur.id):-1;if(k<0&&cur)k=tabs.findIndex(t=>t.name===cur.name);active=k>=0?k:rem.active;delPending=false;load(tabs[active].data);drawTabs();refresh();save(true)}      // 25.2.1 the open tab stays open (found by its name); the other device's open tab is taken only when this one is gone
 function aMerge(rem){      // the account's tabs that this browser lacks are added (a tab with the same name and the same numbers is not added twice; the same name with other numbers gets "2", "3" ...)
   const have=new Set(tabs.map(t=>t.name+'\n'+JSON.stringify(t.data)));let n=0;
-  for(const t of rem.tabs){if(have.has(t.name+'\n'+JSON.stringify(t.data)))continue;let nm=t.name,b=nm,k=2;while(tabs.some(x=>x.name===nm))nm=b.slice(0,20)+' '+k++;tabs.push({name:nm,data:t.data});n++}
+  for(const t of rem.tabs){if(have.has(t.name+'\n'+JSON.stringify(t.data)))continue;let nm=t.name,b=nm,k=2;while(tabs.some(x=>x.name===nm))nm=b.slice(0,20)+' '+k++;tabs.push({id:tid(),name:nm,data:t.data,dv:t.dv});n++}
   return n;
 }
 function astRow(){      // the sync state of the account as a status row: an icon and the text (syncing / fine / a problem); nothing while there is no state
@@ -985,7 +1031,7 @@ function astRow(){      // the sync state of the account as a status row: an ico
   const busy=/^Syncing/.test(SY.st),ic=busy?sv('<g><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite"/></g>'):SY.err?sv('<path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'):sv('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>');
   return '<div class="mu ast'+(SY.err?' er':busy?'':' ok')+'" id="ast" role="status">'+ic+'<span>'+esc(SY.st)+'</span></div>'}
 function aState(txt,err){SY.st=txt||'';SY.err=!!err;drawTabs();drawAP()}
-function aDone(rev,h,txt){SY.rt=0;const s=aSes();if(s){s.rev=rev;s.h=h;aSet(s);const m=aRec();m[s.uid]={rev,h};try{localStorage.setItem('sc_acct_rec',JSON.stringify(m))}catch(e){}}SY.at=Date.now();aState(txt||'Saved to the account '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.')}
+function aDone(rev,h,txt,bs){SY.rt=0;const s=aSes();if(s){s.rev=rev;s.h=h;aSet(s);if(bs)baseSet(s.uid,bs);const m=aRec();m[s.uid]={rev,h};try{localStorage.setItem('sc_acct_rec',JSON.stringify(m))}catch(e){}}SY.at=Date.now();aState(txt||'Saved to the account '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.')}
 const aName=s=>s.name||s.email;
 const ALOST=['INVALID_REFRESH_TOKEN','TOKEN_EXPIRED','USER_NOT_FOUND','USER_DISABLED','UNAUTHENTICATED','NOSES'];
 function aFail(e){
@@ -1000,14 +1046,20 @@ async function syncNow(){
   try{
     const tok=await aToken();if(!SY.pf){await aProfile(tok);SY.pf=true}
     const r=await fsGet(tok,s.uid);
-    lsPull();save(true);const lh=aHash();SY.role=r.role||'user';SY.hasRole=!!r.role;      // 25.2.1 the open tab's boxes go into tabs AFTER the account is read: what was typed while waiting counts as a change of this browser, so it is never overwritten
-    if(!r.exists)aDone(await fsPut(tok,s.uid,aPay(),null),lh);
-    else if(s.rev&&r.rev===s.rev){if(lh!==s.h)aDone(await fsPut(tok,s.uid,aPay(),r.rev),lh);else if(!aProfOk(r))aDone(await fsPut(tok,s.uid,null,r.rev),lh);else aDone(r.rev,lh,SY.st&&/^Saved/.test(SY.st)?SY.st:'Up to date.')}      // the account did not change since the last sync
+    lsPull();save(true);const lh=aHash(),lb=bSnap(tabs),pay=aPay();SY.role=r.role||'user';SY.hasRole=!!r.role;      // 25.2.1 the open tab's boxes go into tabs AFTER the account is read: what was typed while waiting counts as a change of this browser, so it is never overwritten. 26.19.3 what is sent and its base are taken now, before any wait
+    const tm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    if(!r.exists)aDone(await fsPut(tok,s.uid,pay,null),lh,null,lb);
+    else if(s.rev&&r.rev===s.rev){if(lh!==s.h||!baseGet(s.uid))aDone(await fsPut(tok,s.uid,pay,r.rev),lh,null,lb);else if(!aProfOk(r))aDone(await fsPut(tok,s.uid,null,r.rev),lh,null,lb);else aDone(r.rev,lh,SY.st&&/^Saved/.test(SY.st)?SY.st:'Up to date.',lb)}      // the account did not change since the last sync
     else{      // the account changed (another device), or this browser has not synced yet
       const rem=aParse(r.str);if(!rem)throw Object.assign(new Error("The tabs on the account could not be read, so nothing was changed."),{code:'BAD'});
-      if(xhash(JSON.stringify(rem.tabs))===lh)aDone(aProfOk(r)?r.rev:await fsPut(tok,s.uid,null,r.rev),lh);
-      else if((s.rev&&lh===s.h)||tabsBlank()){aApply(rem);aDone(r.rev,aHash(),'Took the tabs of the account '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'.')}      // no changes of its own here: the account's tabs are taken
-      else{SY.conf={rem,rev:r.rev};AP=true;aState('Your choice is needed: this browser and the account differ.',true)}      // both changed: the user chooses
+      tabIds(rem.tabs,tabs);const B=baseGet(s.uid),slim=a=>JSON.stringify(a.map(t=>[t.id,t.name,t.data]));
+      if(lhash(rem.tabs)===lh&&slim(rem.tabs)===slim(tabs))aDone(aProfOk(r)?r.rev:await fsPut(tok,s.uid,null,r.rev),lh,null,lb);
+      else if(B){      // 26.19.3 the three-way merge: no choice needed and nothing lost (the user: values must never move between tabs or devices)
+        const m=tMerge(tabs,rem.tabs,B,tabs[active].id);aTake(m.tabs);{const q=aSes();if(q){q.rev=r.rev;q.h=lhash(rem.tabs);aSet(q)}baseSet(s.uid,bSnap(rem.tabs))}      // this browser now holds the account's state too: if the sending below fails (another device sent first, or no connection), the next merge starts from it, so the other device's changes are not taken for both-sides changes
+        const mh=lhash(m.tabs),mb=bSnap(m.tabs),txt=(m.n?m.n+(m.n==1?' tab was':' tabs were')+' changed on two devices: both kept. ':'')+'Saved to the account '+tm()+'.';
+        if(slim(m.tabs)!==slim(rem.tabs))aDone(await fsPut(tok,s.uid,aPay(m.tabs),r.rev),mh,txt,mb);else aDone(r.rev,mh,m.n?txt:'Took the changes of the account '+tm()+'.',mb)}
+      else if((s.rev&&lh===s.h)||tabsBlank()){aApply(rem);aDone(r.rev,aHash(),'Took the tabs of the account '+tm()+'.',bSnap(tabs))}      // no base yet (the first sync of this browser): no changes of its own here, the account's tabs are taken
+      else{SY.conf={rem,rev:r.rev};AP=true;aState('Your choice is needed: this browser and the account differ.',true)}      // no base yet and both changed: the user chooses (once)
     }
   }catch(e){if(e.conflict&&++SY.rt<4){SY.busy=false;setTimeout(syncNow,300);return}SY.rt=0;aFail(e)}
   finally{SY.busy=false;drawTabs();drawAP();if(SY.again&&!SY.conf){SY.again=false;clearTimeout(SY.t);SY.t=setTimeout(syncNow,300)}}
@@ -1016,9 +1068,9 @@ async function aChoose(k){
   const c=SY.conf,s=aSes();if(!c||!s||SY.busy)return;SY.busy=true;
   try{
     const tok=await aToken();
-    if(k=='both'){aBak();const n=aMerge(c.rem);save(true);SY.conf=null;drawTabs();aDone(await fsPut(tok,s.uid,aPay(),c.rev),aHash(),'Kept both: '+n+(n==1?' tab':' tabs')+' of the account added here, everything saved to the account.')}
-    else if(k=='acct'){SY.conf=null;aApply(c.rem);aDone(c.rev,aHash(),"Using the account's tabs.")}
-    else{save(true);SY.conf=null;aDone(await fsPut(tok,s.uid,aPay(),c.rev),aHash(),"This browser's tabs saved to the account.")}
+    if(k=='both'){aBak();const n=aMerge(c.rem);save(true);SY.conf=null;drawTabs();const h=aHash(),b=bSnap(tabs),pay=aPay();aDone(await fsPut(tok,s.uid,pay,c.rev),h,'Kept both: '+n+(n==1?' tab':' tabs')+' of the account added here, everything saved to the account.',b)}
+    else if(k=='acct'){SY.conf=null;aApply(c.rem);aDone(c.rev,aHash(),"Using the account's tabs.",bSnap(tabs))}
+    else{save(true);SY.conf=null;const h=aHash(),b=bSnap(tabs),pay=aPay();aDone(await fsPut(tok,s.uid,pay,c.rev),h,"This browser's tabs saved to the account.",b)}      // 26.19.3 what is sent, its hash and its base are taken before the wait
   }catch(e){if(e.conflict&&++SY.rt<4){SY.conf=null;SY.busy=false;setTimeout(syncNow,300);return}SY.rt=0;aFail(e)}
   finally{SY.busy=false;drawTabs();drawAP()}
 }
@@ -4213,12 +4265,12 @@ const BLANK=clone(DEF);
 const START_TABS=['1 cap','3 cap','Hero','Hero+3 cap'];    // the tabs a new page starts with; they are ordinary tabs (rename, duplicate, delete)
 try{
   const raw=localStorage.getItem(KEY);LSLAST=raw;const r=JSON.parse(raw||'null');
-  if(r&&Array.isArray(r.tabs)&&r.tabs.length){tabs=r.tabs;
+  if(r&&Array.isArray(r.tabs)&&r.tabs.length){tabs=tabIds(r.tabs);
     active=Math.min(Math.max(0,r.active|0),tabs.length-1);
     // an older save with only the single default tab "Main": the four start tabs replace it, all with that tab's settings
     if((r.ver|0)<3&&tabs.length==1&&tabs[0].name==='Main'){const base=tabs[0].data;tabs=START_TABS.map(n=>({name:n,data:clone(base)}));active=0}}
 }catch(e){}
-if(!tabs)tabs=START_TABS.map(n=>({name:n,data:clone(BLANK)}));
+if(!tabs)tabs=START_TABS.map(n=>({name:n,data:clone(BLANK)}));tabIds(tabs);
 load(tabs[active].data);
 ready=true;
 drawTabs();
