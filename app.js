@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.19.0';
+const APP_VERSION='26.19.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -644,7 +644,7 @@ function save(q){      // q = true: only store, do not schedule the account sync
   tabs[active].data=snap();
   if(IMP)return;      // an admin is viewing another user's tabs: they live only in memory, nothing is stored and nothing is synced
   try{const str=JSON.stringify({tabs,active,ver:3});localStorage.setItem(KEY,str);LSLAST=str}catch(e){}
-  if(q!==true&&FB.key&&aSes()&&!SY.conf){clearTimeout(SY.t);SY.t=setTimeout(syncNow,2500)}      // signed in: the account is updated 2.5 s after the last change
+  if(q!==true&&FB.key&&aSes()&&!SY.conf){clearTimeout(SY.t);SY.pend=true;SY.t=setTimeout(syncNow,2500)}      // signed in: the account is updated 2.5 s after the last change (SY.pend: a change waits to be sent, 26.19.1)
 }
 const ICOREN='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const ICODUP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
@@ -985,8 +985,9 @@ function aFail(e){
   else aState(e.message||'The sync failed.',true);
 }
 async function syncNow(){
-  const s=aSes();if(!FB.key||!s||SY.busy||SY.conf||IMP)return;
-  SY.busy=true;clearTimeout(SY.t);aState('Syncing…');
+  const s=aSes();if(!FB.key||!s||SY.conf||IMP)return;
+  if(SY.busy){SY.again=true;return}      // 26.19.1 a sync is running: one more runs right after it. Before, the call was dropped: what was typed while a sync ran stayed in this browser until the next change, so another device took the account's older copy (the user: a tab prepared on the PC showed the numbers of the tab it was duplicated from on the phone)
+  SY.busy=true;SY.again=false;SY.pend=false;clearTimeout(SY.t);aState('Syncing…');
   try{
     const tok=await aToken();if(!SY.pf){await aProfile(tok);SY.pf=true}
     const r=await fsGet(tok,s.uid);
@@ -1000,7 +1001,7 @@ async function syncNow(){
       else{SY.conf={rem,rev:r.rev};AP=true;aState('Your choice is needed: this browser and the account differ.',true)}      // both changed: the user chooses
     }
   }catch(e){if(e.conflict&&++SY.rt<4){SY.busy=false;setTimeout(syncNow,300);return}SY.rt=0;aFail(e)}
-  finally{SY.busy=false;drawTabs();drawAP()}
+  finally{SY.busy=false;drawTabs();drawAP();if(SY.again&&!SY.conf){SY.again=false;clearTimeout(SY.t);SY.t=setTimeout(syncNow,300)}}
 }
 async function aChoose(k){
   const c=SY.conf,s=aSes();if(!c||!s||SY.busy)return;SY.busy=true;
@@ -1306,7 +1307,11 @@ document.addEventListener('keydown',e=>{      // the epic and language windows: 
   let n=k=='ArrowDown'?(i<0?0:i+1):k=='ArrowUp'?(i<0?bs.length-1:i-1):k=='Home'?0:bs.length-1;
   e.preventDefault();bs[Math.max(0,Math.min(bs.length-1,n))].focus()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){const md=!!document.querySelector('.amo:not([hidden])');apShut();hpShut();fmShut();epShut();lgShut();if(!md)mmShut()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){lsPull();syncNow()}});
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){lsPull();syncNow();return}
+  if(!ready||IMP||!FB.key||!aSes()||SY.conf)return;      // 26.19.1 the page goes to the background (another app, another browser tab, the screen locks): what was typed is stored and sent to the account at once, not 2.5 s later, so the other device finds it
+  if(CALCT||SAVET){clearTimeout(SAVET);SAVET=0;save(true)}
+  if(SY.pend||SY.busy||aHash()!==(aSes()||{}).h){clearTimeout(SY.t);syncNow()}});
 window.addEventListener('online',()=>{lsPull();syncNow()});
 
 
