@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.7';
+const APP_VERSION='27.0.0';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -767,7 +767,7 @@ function pgMove(to){const pc=pgCur();if(!pgGet(to)||to===pc)return;save();const 
 const PGC=['#c9a043','#b5443b','#3f9a6b','#3d6fb5','#8a5bb8','#c0703a','#2f9aa0','#7d8794'];      // gold, crimson, emerald, sapphire, amethyst, copper, teal, steel
 const pgCol=p=>PGC[p&&Number.isInteger(p.c)?p.c:p&&p.id!=='p0'?xhash(p.id)%8:0];
 const pgIni=n=>{const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(!w.length)return'?';return((w.length>1?w[0][0]+w[1][0]:[...w[0]].slice(0,2).join(''))).toUpperCase()};
-const pgCrest=(p,c,on)=>'<span class="pgcr" style="--pc:'+(c||pgCol(p))+'" aria-hidden="true">'+esc(pgIni(p&&p.name))+(on?'<span class="pgck">'+pgIco('ok',10)+'</span>':'')+'</span>';
+const pgCrest=(p,c,on)=>'<span class="pgcr" style="--pc:'+(c||pgCol(p))+'" aria-hidden="true" data-notr>'+esc(pgIni(p&&p.name))+(on?'<span class="pgck">'+pgIco('ok',10)+'</span>':'')+'</span>';
 const pgSh=x=>{x=+String(x||'').replace(/[^\d.]/g,'')||0;if(!x)return'\u2013';const u=['','K','M','B','T'];let i=0;while(x>=1e3&&i<4){x/=1e3;i++}return(+x.toPrecision(3)).toLocaleString('en-US')+(i?' '+u[i]:'')};      // 6,053,999 -> 6.05 M
 const PGREV={none:'None',top:'Top line',mon:'Monsters only',montop:'Monsters and top line',all:'All',all10:'Full revive, 10 hits',all60:'Full revive, 60 hits'};
 const PGI={food:'<path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>',
@@ -800,11 +800,11 @@ function drawPG(){
       return '<div class="pgr pged" style="--pc:'+c+'">'+pgCrest({name:PGM.nm!=null?PGM.nm:q.name},c)+'<input type="text" class="pgin" id="pgin" maxlength="24" value="'+esc(PGM.nm!=null?PGM.nm:q.name)+'" aria-label="Name of the progress" autocomplete="off" spellcheck="false">'
         +'<div class="pgsw" role="radiogroup" aria-label="Colour">'+PGC.map((x,k)=>'<button type="button" class="pgdot'+(k===ci?' on':'')+'" style="--pc:'+x+'" data-act="pgcol" data-c="'+k+'" role="radio" aria-checked="'+(k===ci)+'" aria-label="Colour '+(k+1)+'"></button>').join('')+'</div>'
         +'<button type="button" class="tl pgok" data-act="pgok">'+pgIco('ok',15)+'<span>Done</span></button></div>'}
-    if(PGM.del===q.id){const n=pgTabs(q.id).length;return '<div class="pgr pgdel" style="--pc:'+pgCol(q)+'">'+pgCrest(q)+'<span class="pgq"><span>Delete</span> <b data-notr>'+esc(q.name)+'</b> <span>'+(n==1?'and its tab?':'and its '+n+' tabs?')+'</span></span><span class="pgqa"><button type="button" class="tl pgx2" data-act="pgdel" data-p="'+q.id+'">Delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></span></div>'}
+    if(PGM.del===q.id){const n=pgTabs(q.id).length;return '<div class="pgr pgdel" style="--pc:'+pgCol(q)+'">'+pgCrest(q)+'<span class="pgq"><b data-notr>'+esc(q.name)+'</b><span>'+(n==1?'Delete it and its tab?':'Delete it and its '+n+' tabs?')+'</span></span><span class="pgqa"><button type="button" class="tl pgx2" data-act="pgdel" data-p="'+q.id+'">Delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></span></div>'}
     return '<div class="pgr'+(on?' on':'')+'" style="--pc:'+pgCol(q)+'"><button type="button" class="pgo" data-act="'+(PGM.mv?'pgmv':'pgpick')+'" data-p="'+q.id+'"'+(on&&!PGM.mv?' aria-current="true"':'')+'>'+pgCrest(q,0,on&&!PGM.mv)+'<span class="pgnm2"><b data-notr>'+esc(q.name)+'</b>'+meta(q)+'</span></button>'
       +(PGM.mv?'':'<button type="button" class="tli" data-act="pgren" data-p="'+q.id+'" aria-label="Rename">'+ICOREN+'</button>'+(PG.length>1?'<button type="button" class="tli" data-act="pgdq" data-p="'+q.id+'" aria-label="Delete">'+ICODEL+'</button>':''))+'</div>'};
   const list=PGM.mv?PG.filter(q=>q.id!==pc):PG;
-  p.innerHTML=(PGM.mv?'<div class="pgph"><span>Move</span> <b data-notr>'+esc(tabs[active].name)+'</b> <span>to</span></div>':'')
+  p.innerHTML=(PGM.mv?'<div class="pgph">'+esc('Move “'+tabs[active].name+'” to')+'</div>':'')
     +'<div class="prl">'+list.map(row).join('')+'</div>'+(PGM.mv?'':'<button type="button" class="pgnew" data-act="pgadd">'+pgIco('add',16)+'<span>New progress</span></button>');      // 26.21.7 a tab moves only to a progress that exists (the user)
   p.classList.toggle('pgmvm',!!PGM.mv);
   const inp=$('pgin');
