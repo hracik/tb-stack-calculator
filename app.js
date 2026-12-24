@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.2';
+const APP_VERSION='26.21.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -612,6 +612,37 @@ function tabIds(a,ref){      // every tab gets an id: a tab without one takes th
   const used=new Set(a.filter(t=>t&&t.id).map(t=>t.id));
   a.forEach(t=>{if(t.id)return;const m=ref&&ref.find(x=>x&&x.id&&!used.has(x.id)&&x.name===t.name);t.id=m?m.id:tid();used.add(t.id)});
   const seen=new Set();a.forEach(t=>{if(seen.has(t.id))t.id=tid();seen.add(t.id)});return a}
+// 26.21.3 Progress (the user: a gaming account): every tab belongs to one progress (tab.data.pg; none = 'p0', the first one). A progress holds the Food production, the Barracks Leadership, the Revive and the Temple of all its tabs;
+// the tab row shows only the tabs of the open progress (the progress of the open tab). There is always one progress at least
+const PGF=['foodP','brkL','revm','temple'];
+let PG=[],PGL={},PGM=null;      // PG = [{id,name,v:{foodP,brkL,revm,temple}}]; PGL = the last open tab of each progress in this browser (progress id -> tab id, not synced); PGM = the progress window ({} the list, {ren:id} a name being typed, {del:id} Delete?, {mv:true} Move tab)
+const pgId=t=>(t&&t.data&&typeof t.data.pg=='string'&&t.data.pg)||'p0';
+const pgCur=()=>pgId(tabs&&tabs[active]);
+const pgGet=id=>PG.find(p=>p.id===id);
+const pgTabs=id=>{const o=[];tabs.forEach((t,i)=>{if(pgId(t)===id)o.push(i)});return o};      // the places of the progress's tabs in tabs
+const pgSet=(id,o)=>{PG=PG.map(p=>p.id===id?{...p,...o}:p)};
+const pgData=id=>{const d=clone(BLANK);if(id!=='p0')d.pg=id;return d};      // a blank tab of the progress
+const pgVal=t=>Object.fromEntries(PGF.map(f=>{const x=((t&&t.data&&t.data.vals)||{})[f];return[f,String(x!=null?x:BLANK.vals[f])]}));
+function pgName(){let n=PG.length+1;while(PG.some(p=>p.name==='Progress '+n))n++;return 'Progress '+n}
+function pgParse(a){if(!Array.isArray(a))return null;const seen=new Set(),o=[];
+  for(const p of a.slice(0,50)){if(!p||typeof p.id!='string'||!/^[\w-]{1,40}$/.test(p.id)||seen.has(p.id)||typeof p.name!='string')continue;seen.add(p.id);
+    const v={},pv=p.v&&typeof p.v=='object'?p.v:{};PGF.forEach(f=>{if(typeof pv[f]=='string'||typeof pv[f]=='number')v[f]=String(pv[f]).slice(0,30)});o.push({id:p.id,name:p.name.trim().slice(0,24)||'Progress',v})}
+  return o.length?o:null}
+function pgFix(){      // every tab's progress exists (a missing one is made, with the numbers of its first tab, the open tab first), and there is one at least
+  PG=pgParse(PG)||[];const ids=new Set(PG.map(p=>p.id));
+  [tabs[active],...tabs].forEach(t=>{if(!t)return;const id=pgId(t);if(!ids.has(id)){PG.push({id,name:pgName(),v:pgVal(t)});ids.add(id)}});
+  if(!PG.length)PG.push({id:'p0',name:'Progress 1',v:pgVal(tabs[active])});
+  if(!PGL||typeof PGL!='object'||Array.isArray(PGL))PGL={}}
+function pgMerge(L,R,B,T){      // the progresses at a sync, three-way like the tabs (tMerge): by id and by field (the name, each of the four values): a field changed on one side only is taken from that side; changed on both: this browser's.
+  const J=JSON.stringify,Lm=new Map(L.map(p=>[p.id,p])),Rm=new Map(R.map(p=>[p.id,p])),Bm=Array.isArray(B)?new Map(B.map(p=>[p.id,p])):null,used=new Set(T.map(pgId)),out=[];
+  const pick=(l,r,b)=>l===r?l:b===undefined?r:l===b?r:l;
+  for(const id of [...R.map(p=>p.id),...L.map(p=>p.id).filter(id=>!Rm.has(id))]){
+    const l=Lm.get(id),r=Rm.get(id),b=Bm&&Bm.get(id);
+    if(l&&r){if(!b){out.push(r);continue}      // no base yet (the first sync with progresses): the account's
+      const v={};PGF.forEach(f=>{const x=pick(l.v[f],r.v[f],b.v?b.v[f]:undefined);if(x!==undefined)v[f]=x});out.push({id,name:pick(l.name,r.name,b.name),v})}
+    else if(l){if(!(b&&J(l)===J(b)&&!used.has(id)))out.push(l)}      // the other device deleted it: gone, unless it changed here since or a tab still belongs to it
+    else if(!(b&&J(r)===J(b)&&!used.has(id)))out.push(r)}      // deleted here: gone, unless it changed on the other device since or a tab still belongs to it
+  return out}
 let LSLAST=null,tabs=null,active=0,IMP=null,ready=false,delPending=false,DEF=null,XS=new Set(),SO=[],CALCT=0,CALCMS=0,SAVET=0;      // CALCT = the timer of the calculation that waits for the typing to stop, CALCMS = how long the last calculation took, SAVET = the timer of the saving
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -637,12 +668,14 @@ function snap(){
   const d={vals:{},chk:{},O:O.slice(),X:[...XS],S:SO.slice(),atk:ATK,mode:$('mode').value,enemy:$('enemy').value,le:{...LASTE},lp:LASTP,cmp:{...CMPV}};      // the Attack epic monsters / Attack players switch, the attack mode (4-stack, CP kill ...) and the last mode of each view belong to the tab
   document.querySelectorAll('input[id],select[id]').forEach(el=>{if(MODE_IDS.includes(el.id)||APP_IDS.includes(el.id))return;if(el.type=='checkbox')d.chk[el.id]=el.checked;else d.vals[el.id]=(el.value===''&&el.matches(NUMBOX))?'0':el.value});      // a box that is empty only while it is being typed in counts as 0
   if(bsN()||BACT){bsSync();if(BACT&&BSETS[0])Object.assign(d.vals,BSETS[0]);d.bs=BSETS.slice(1).map(o=>o?{...o}:null)}      // 26.12.1 the boxes of the tab hold set 1; sets 2 - 4 beside them
+  if(FORMD&&typeof FORMD.pg=='string'&&FORMD.pg!=='p0')d.pg=FORMD.pg;      // 26.21.3 the progress of the tab the boxes belong to
   return d;
 }
 function load(d){
   const vals={...BLANK.vals,...(d.vals||{})},chk={...BLANK.chk,...(d.chk||{})};      // what the tab saved always wins; only a box the tab never saved gets the blank value (0)
   Object.entries(vals).forEach(([id,val])=>{const el=$(id);if(el&&!MODE_IDS.includes(id)&&!APP_IDS.includes(id))el.value=id=='epic'&&EPALIAS[val]?EPALIAS[val]:id.startsWith('dh_')?snapDH(val):id=='temple'?tempNorm(val):(val===''&&el.matches(NUMBOX)?'0':val)});
   Object.entries(chk).forEach(([id,c])=>{const el=$(id);if(el)el.checked=c});
+  {const p=pgGet(typeof d.pg=='string'&&d.pg||'p0');if(p&&p.v)PGF.forEach(f=>{const el=$(f);let x=p.v[f];if(!el||x==null)return;if(f=='temple')x=tempNorm(x);if(el.tagName=='SELECT'&&![...el.options].some(o=>o.value===x))return;el.value=x})}      // 26.21.3 the four values of the tab's progress win
   fmtAll();
   O=(d.O||[]).slice();XS=new Set(d.X||[]);SO=(d.S||[]).slice();
   ATK=d.atk=='players'||d.atk=='monsters'?d.atk:'epics';      // tabs saved before this existed open in Attack epic monsters, in the 4-stack mode
@@ -662,21 +695,25 @@ function save(q){      // q = true: only store, do not schedule the account sync
   }
   const d=snap(),js=JSON.stringify(d),chg=js!==FORMS;
   if(chg){tabs[active].data=d;tabs[active].dv=DEVK;FORMD=d;FORMS=js}      // 26.19.3 only a real change replaces the tab's numbers
+  let pch=null;{const p=pgGet(pgId({data:d}));if(p&&PGF.some(f=>d.vals[f]!==p.v[f])){pch={id:p.id,v:Object.fromEntries(PGF.map(f=>[f,d.vals[f]]))};pgSet(pch.id,{v:pch.v})}}      // 26.21.3 a change of the four values is a change of the progress (all its tabs)
   if(IMP)return;      // an admin is viewing another user's tabs: they live only in memory, nothing is stored and nothing is synced
   {let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}      // 26.19.3 another page of this browser stored since this page last read (a page left in the background, its storage event missed): its tabs are taken and only this page's open tab goes into them (when it was changed here), so an old copy of the other tabs is never written back
    if(raw&&LSLAST!==null&&raw!==LSLAST){let r=null;try{r=JSON.parse(raw)}catch(e){}
      if(r&&Array.isArray(r.tabs)&&r.tabs.length){const mine=tabs[active],nt=tabIds(r.tabs,tabs);let k=nt.findIndex(t=>t.id===mine.id);
        if(chg){if(k>=0)nt[k]={...nt[k],data:mine.data,dv:mine.dv};else{nt.push(mine);k=nt.length-1}}
-       tabs=nt;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;
+       tabs=nt;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;{const q=pgParse(r.pg);if(q){PG=q;if(pch)pgSet(pch.id,{v:pch.v})}}pgFix();
        if(!chg||k<0)load(tabs[active].data);else{FORMD=tabs[active].data;FORMS=js}
        setTimeout(()=>{drawTabs();calc()},0)}}}
-  try{const str=JSON.stringify({tabs,active,ver:3});localStorage.setItem(KEY,str);LSLAST=str}catch(e){}
+  try{const str=JSON.stringify({tabs,active,ver:3,pg:PG,pgl:PGL});localStorage.setItem(KEY,str);LSLAST=str}catch(e){}
   if(q!==true&&FB.key&&aSes()&&!SY.conf){clearTimeout(SY.t);SY.pend=true;SY.t=setTimeout(syncNow,2500)}      // signed in: the account is updated 2.5 s after the last change (SY.pend: a change waits to be sent, 26.19.1)
 }
 const ICOREN='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const ICODUP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 const ICODEL='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
 const ICOIMP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>';
+const ICOMOV='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/></svg>';
+const ICOPG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>';
+const ICODN='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const ICOEXP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
 $('tabs').addEventListener('wheel',e=>{const t=$('tabs');if(t.scrollWidth<=t.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;t.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});      // 14.60: on a PC the wheel scrolls the tabs sideways (the drag is in the group below)
 {const t=$('tabs'),row=$('tabrow');if(t&&row){const bar=document.createElement('div');bar.id='tsb';bar.innerHTML='<i></i>';row.appendChild(bar);const th=bar.firstChild;
@@ -695,25 +732,60 @@ function drawTabs(){
   if(XPM=='exp'&&XTAB!==tabs[active]){XPM=null;drawXP()}      // the export text belongs to the tab it was made in
   const tools=delPending
     ?`<span class="nb">Delete "${esc(tabs[active].name)}"?</span><button class="tl" data-act="yes">Yes, delete</button><button class="tl" data-act="no">Cancel</button>`
-    :`<button class="tli" data-act="ren" aria-label="Rename">${ICOREN}</button><button class="tli" data-act="dup" aria-label="Duplicate">${ICODUP}</button>${tabs.length>1?`<button class="tli" data-act="del" aria-label="Delete">${ICODEL}</button>`:''}<button class="tli${XPM=='imp'?' on':''}" data-act="imp" aria-label="Import">${ICOIMP}</button><button class="tl${XPM=='exp'?' on':''}" data-act="exp">${ICOEXP}Export</button>`;
-  $('tabs').innerHTML='<div id="tabsin">'+tabs.map((t,i)=>`<button class="tab${i==active?' on':''}" data-t="${i}">${esc(t.name)}</button>`).join('')+'</div>';
+    :`<button class="tli" data-act="ren" aria-label="Rename">${ICOREN}</button><button class="tli" data-act="dup" aria-label="Duplicate">${ICODUP}</button>${pgTabs(pgCur()).length>1?`<button class="tli" data-act="del" aria-label="Delete">${ICODEL}</button>`:''}<button class="tli" data-act="pgmove" aria-label="Move to another progress" title="Move to another progress">${ICOMOV}</button><button class="tli${XPM=='imp'?' on':''}" data-act="imp" aria-label="Import">${ICOIMP}</button><button class="tl${XPM=='exp'?' on':''}" data-act="exp">${ICOEXP}Export</button>`;
+  const pc=pgCur(),pp=pgGet(pc)||{name:''};PGL[pc]=tabs[active].id;
+  $('tabs').innerHTML='<div id="tabsin">'+tabs.map((t,i)=>pgId(t)!==pc?'':`<button class="tab${i==active?' on':''}" data-t="${i}">${esc(t.name)}</button>`).join('')+'</div>';      // 26.21.3 only the tabs of the open progress
+  {const b=$('pgbar');if(b)b.innerHTML='<button type="button" class="pgb" id="pgbtn" data-act="pgopen" aria-haspopup="dialog">'+ICOPG+'<span class="pgk">Progress</span><span class="pgn" data-notr>'+esc(pp.name)+'</span>'+ICODN+'</button>';const n=$('pgnote');if(n)n.innerHTML='<span>The same in every tab of this progress:</span> <b data-notr>'+esc(pp.name)+'</b>'}
   $('tabtools').innerHTML=tools;tabVis(document.querySelector('#tabs .tab.on'));
 }
-function newName(){let n=tabs.length+1;while(tabs.some(t=>t.name==='Tab '+n))n++;return 'Tab '+n}
+function newName(){const nm=new Set(pgTabs(pgCur()).map(i=>tabs[i].name));let n=nm.size+1;while(nm.has('Tab '+n))n++;return 'Tab '+n}      // 26.21.3 counted in the open progress
 // 25.2.2 the same page open twice in one browser (two browser tabs, a page left in the background): both share the stored tabs, but each holds its own copy in memory. When the other one stores, this one takes the stored tabs at once (and before every sync),
 // so a page left open in the background never writes or sends its old copy over the newer tabs. The open tab stays open (found by its name).
 function lsPull(){
   if(IMP||!ready)return;let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){return}
   if(!raw||raw===LSLAST)return;LSLAST=raw;let r=null;try{r=JSON.parse(raw)}catch(e){return}
-  if(!r||!Array.isArray(r.tabs)||!r.tabs.length||JSON.stringify(r.tabs)===JSON.stringify(tabs))return;
+  if(!r||!Array.isArray(r.tabs)||!r.tabs.length||(JSON.stringify(r.tabs)===JSON.stringify(tabs)&&JSON.stringify(pgParse(r.pg)||PG)===JSON.stringify(PG)))return;
   const cur=tabs[active],nt=tabIds(r.tabs,tabs);let k=cur?nt.findIndex(t=>t.id===cur.id):-1;if(k<0&&cur)k=nt.findIndex(t=>t.name===cur.name);      // 26.19.3 the open tab is found by its id
-  tabs=nt;active=k>=0?k:Math.min(Math.max(0,r.active|0),tabs.length-1);delPending=false;load(tabs[active].data);drawTabs();refresh();
+  tabs=nt;active=k>=0?k:Math.min(Math.max(0,r.active|0),tabs.length-1);delPending=false;{const q=pgParse(r.pg);if(q)PG=q}pgFix();load(tabs[active].data);drawTabs();refresh();
 }
 window.addEventListener('storage',e=>{if(e.key===KEY)lsPull()});
 function switchTab(i){if(i==active)return;save();active=i;delPending=false;load(tabs[i].data);drawTabs();refresh()}
-function addTab(){save();tabs.push({id:tid(),name:newName(),data:clone(BLANK)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh()}
+function addTab(){save();tabs.push({id:tid(),name:newName(),data:pgData(pgCur())});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh()}
 function dupTab(){save();const src=tabs[active];tabs.splice(active+1,0,{id:tid(),name:src.name+' copy',data:clone(src.data),dv:DEVK});active++;FORMD=tabs[active].data;delPending=false;drawTabs();refresh()}      // the boxes now belong to the copy (the same numbers)
-function delTab(){tabs.splice(active,1);active=Math.min(active,tabs.length-1);delPending=false;load(tabs[active].data);drawTabs();refresh()}
+function delTab(){const pc=pgCur(),pos=pgTabs(pc).indexOf(active);tabs.splice(active,1);const v=pgTabs(pc);if(v.length)active=v[Math.min(Math.max(0,pos),v.length-1)];else{tabs.push({id:tid(),name:'Tab 1',data:pgData(pc)});active=tabs.length-1}delPending=false;load(tabs[active].data);drawTabs();refresh()}      // 26.21.3 the next tab of the same progress opens
+// 26.21.3 the progress window and its actions
+function pgOpen(id){if(!pgGet(id)||id===pgCur())return;save();PGL[pgCur()]=tabs[active].id;let v=pgTabs(id);if(!v.length){tabs.push({id:tid(),name:'Tab 1',data:pgData(id)});v=[tabs.length-1]}
+  const k=tabs.findIndex(t=>t.id===PGL[id]);active=v.includes(k)?k:v[0];delPending=false;load(tabs[active].data);drawTabs();refresh();save()}      // the progress opens on the tab that was open in it last
+function pgAdd(){save();PGL[pgCur()]=tabs[active].id;const id=tid();PG.push({id,name:pgName(),v:pgVal({data:BLANK})});tabs.push({id:tid(),name:'Tab 1',data:pgData(id)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh();save();PGM={ren:id,nw:1};drawPG()}      // a new progress starts blank with one tab, and its name box opens
+function pgDel(id){if(PG.length<2||!pgGet(id))return;save();const cur=tabs[active],was=pgId(cur)===id;tabs=tabs.filter(t=>pgId(t)!==id);PG=PG.filter(p=>p.id!==id);delete PGL[id];      // the progress and all its tabs
+  if(was){const to=PG[0].id;let v=pgTabs(to);if(!v.length){tabs.push({id:tid(),name:'Tab 1',data:pgData(to)});v=[tabs.length-1]}const k=tabs.findIndex(t=>t.id===PGL[to]);active=v.includes(k)?k:v[0];load(tabs[active].data)}else active=tabs.indexOf(cur);
+  delPending=false;PGM={};drawPG();drawTabs();refresh();save()}
+function pgMove(to){const pc=pgCur();if(!pgGet(to)||to===pc)return;save();const pos=pgTabs(pc).indexOf(active),m=tabs.splice(active,1)[0],nd={...m.data};if(to==='p0')delete nd.pg;else nd.pg=to;tabs.push({...m,data:nd,dv:DEVK});      // the open tab goes to the end of the other progress (it takes that progress's four values); this progress stays open on its next tab
+  const v=pgTabs(pc);if(v.length)active=v[Math.min(Math.max(0,pos),v.length-1)];else{tabs.push({id:tid(),name:'Tab 1',data:pgData(pc)});active=tabs.length-1}
+  delPending=false;load(tabs[active].data);drawTabs();refresh();save()}
+function pgMoveNew(){save();const p=pgGet(pgCur()),id=tid();PG.push({id,name:pgName(),v:{...(p?p.v:pgVal({data:BLANK}))}});pgMove(id);PGM={ren:id,nw:1};drawPG()}      // a new progress with the four values of this one (the moved tab's numbers stay the same)
+const pgShut=()=>{if(PGM){PGM=null;drawPG()}};
+function drawPG(){
+  const p=$('pgp'),w=$('pgw');if(!p)return;const was=!p.hidden;p.hidden=!PGM;if(w)w.hidden=!PGM;document.documentElement.classList.toggle('mlock',!!PGM||LGM||EPM||FMP||HP||!!(AP&&FB.key));
+  if(!PGM){p.innerHTML='';if(was)mBack('pgbtn');return}
+  const pc=pgCur(),nt=id=>{const n=pgTabs(id).length;return '<small>'+n+(n==1?' tab':' tabs')+'</small>'},X='<button class="amx" data-act="pgx" aria-label="Close" type="button">\u00d7</button>';
+  let h;
+  if(PGM.mv)h='<div class="amh"><div class="amt">Move tab</div>'+X+'</div><div class="mu"><span>Move this tab to another progress:</span> <b data-notr>'+esc(tabs[active].name)+'</b></div><div class="pgl">'
+    +PG.filter(q=>q.id!==pc).map(q=>'<div class="pgr"><button type="button" class="pgo" data-act="pgmv" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button></div>').join('')
+    +'</div><button type="button" class="tl pgnew" data-act="pgmvnew">+ New progress</button>';
+  else h='<div class="amh"><div class="amt">Progress</div>'+X+'</div><div class="mu">Every progress has its own tabs. Food production, Barracks Leadership, Revive and Temple are the same in all of its tabs.</div><div class="pgl">'
+    +PG.map(q=>{const n=pgTabs(q.id).length;
+      if(PGM.ren===q.id)return '<div class="pgr"><input type="text" class="pgin" id="pgin" maxlength="24" value="'+esc(q.name)+'" aria-label="Name of the progress"></div>';
+      if(PGM.del===q.id)return '<div class="pgr pgd"><span class="nb"><span>Delete</span> <b data-notr>'+esc(q.name)+'</b> <span>'+(n==1?'and its tab?':'and its '+n+' tabs?')+'</span></span><button type="button" class="tl" data-act="pgdel" data-p="'+q.id+'">Yes, delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></div>';
+      return '<div class="pgr"><button type="button" class="pgo'+(q.id===pc?' on':'')+'" data-act="pgpick" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button><button type="button" class="tli" data-act="pgren" data-p="'+q.id+'" aria-label="Rename">'+ICOREN+'</button>'+(PG.length>1?'<button type="button" class="tli" data-act="pgdq" data-p="'+q.id+'" aria-label="Delete">'+ICODEL+'</button>':'')+'</div>'}).join('')
+    +'</div><button type="button" class="tl pgnew" data-act="pgadd">+ New progress</button>';
+  p.innerHTML=h;
+  const inp=$('pgin');
+  if(inp){if(!was)MFOCUS=document.activeElement;inp.focus({preventScroll:true});inp.select();let done=false;
+    const fin=ok=>{if(done)return;done=true;const id=PGM&&PGM.ren;if(ok&&id){const n=inp.value.replace(/\s+/g,' ').trim().slice(0,24);if(n)pgSet(id,{name:n})}if(PGM)PGM=ok&&PGM.nw?null:{};drawPG();drawTabs();save()};      // the name of a new progress: Enter closes the window
+    inp.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();fin(true)}else if(e.key=='Escape'){e.stopPropagation();fin(false)}});inp.addEventListener('blur',()=>fin(true))}
+  else if(!was){MFOCUS=document.activeElement;const b=p.querySelector('.pgo.on')||p.querySelector('.pgo')||p.querySelector('.pgnew');if(b)b.focus({preventScroll:true})}
+}
 function rename(i){
   const b=document.querySelector(`.tab[data-t="${i}"]`);if(!b)return;
   const inp=document.createElement('input');inp.type='text';inp.className='tabin';inp.value=tabs[i].name;inp.maxLength=24;
@@ -733,6 +805,17 @@ function tabClick(e){
     if((k=='lpick'||k=='epick'||k=='rpick')&&!a.dataset.d){a.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));a.dataset.d='1';setTimeout(()=>a.click(),140);return}      // a choice window: the clicked item becomes the highlighted one at once (the old one loses it), then the window closes a moment later
     if(k=='ren')rename(active);
     else if(k=='dup')dupTab();
+    else if(k=='pgopen'){PGM={};drawPG()}
+    else if(k=='pgx')pgShut();
+    else if(k=='pgpick'){pgOpen(a.dataset.p);pgShut()}
+    else if(k=='pgren'){PGM={ren:a.dataset.p};drawPG()}
+    else if(k=='pgdq'){PGM={del:a.dataset.p};drawPG()}
+    else if(k=='pgno'){PGM={};drawPG()}
+    else if(k=='pgdel')pgDel(a.dataset.p);
+    else if(k=='pgadd')pgAdd();
+    else if(k=='pgmove'){PGM={mv:true};drawPG()}
+    else if(k=='pgmv'){pgMove(a.dataset.p);pgShut()}
+    else if(k=='pgmvnew')pgMoveNew();
     else if(k=='del'){delPending=true;drawTabs()}
     else if(k=='yes')delTab();
     else if(k=='no'){delPending=false;drawTabs()}
@@ -878,8 +961,10 @@ function importText(txt){
   {const LP=['cp','cpd','lava','arena','pvpmax','ren'];d.lp=LP.includes(r.lp)?r.lp:d.atk=='players'&&LP.includes(d.mode)?d.mode:'cp'}      // 26.11.1 no le / lp: the view's own mode
   let nm=typeof r.name=='string'&&r.name.trim()?r.name.trim().slice(0,24):'Imported';const base=nm;let k=2;
   while(tabs.some(t=>t.name===nm))nm=base.slice(0,20)+' '+k++;
-  save();tabs.push({id:tid(),name:nm,data:d,dv:DEVK});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
-  return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”.'};
+  save();let npg='';{const p=pgGet(pgCur());if(p&&PGF.every(f=>d.vals[f]===p.v[f])){if(p.id!=='p0')d.pg=p.id}      // 26.21.3 the same four values as the open progress: the tab joins it; else it gets a new progress of its own with its values (so nothing of the open progress changes, and the imported numbers stay as they were)
+    else{npg=nm;let k2=2;while(PG.some(x=>x.name===npg))npg=nm.slice(0,20)+' '+k2++;const id=tid();PG.push({id,name:npg,v:Object.fromEntries(PGF.map(f=>[f,d.vals[f]]))});d.pg=id}}
+  tabs.push({id:tid(),name:nm,data:d,dv:DEVK});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
+  return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”'+(npg?' in the new progress “'+npg+'” (its Food production, Barracks Leadership, Revive or Temple differ from the open progress).':'.')};
 }
 function xRead(){
   const t=$('xt'),r=importText(t.value);
@@ -982,12 +1067,13 @@ async function fsPut(tok,uid,str,rev){      // rev = the version this browser la
   catch(e){if(e.st=='FAILED_PRECONDITION'||e.st=='ABORTED'||e.st=='ALREADY_EXISTS'||e.http==409||e.http==412)e.conflict=true;throw e}
 }
 const aProfOk=r=>{const s=aSes();return !s||(r.name===(s.name||'')&&r.email===(s.email||'')&&!!r.role)};      // the document already holds the current name, e-mail and a role
-const aPay=(t=tabs)=>JSON.stringify({v:2,active,tabs:t.map(x=>({id:x.id,name:x.name,data:x.data,dv:x.dv}))});      // 26.19.3 v2: every tab with its id (and dv); an older page reads name and data only
+const aPay=(t=tabs)=>JSON.stringify({v:2,active,tabs:t.map(x=>({id:x.id,name:x.name,data:x.data,dv:x.dv})),pg:PG});      // 26.21.3 pg: the progresses (an older page reads the tabs only)      // 26.19.3 v2: every tab with its id (and dv); an older page reads name and data only
 const lhash=a=>xhash(JSON.stringify(a.map(t=>({name:t.name,data:t.data}))));      // the names and the numbers only (the same hash as before ids existed, so an older sync record still matches)
-const aHash=()=>lhash(tabs);
+const hAll=(t,p)=>lhash(t)+(p?'|'+xhash(JSON.stringify(p)):'');      // 26.21.3 the tabs and the progresses
+const aHash=()=>hAll(tabs,PG);
 // 26.19.3 the base: what the account held at this browser's last sync, per tab (id -> hash of the name and of the numbers) and the order. With it every sync is a three-way merge (tMerge): a tab changed only on one side is taken from that side, a tab changed on both sides is kept twice, nothing is ever overwritten
 const BKEY='sc_acct_base',tH=t=>({n:xhash(t.name),d:xhash(JSON.stringify(t.data))});
-const bSnap=a=>{const t={};a.forEach(x=>{t[x.id]=tH(x)});return{o:a.map(x=>x.id),t}};      // taken at the moment the tabs are sent or taken (what is typed later is not in it)
+const bSnap=(a,p=PG)=>{const t={};a.forEach(x=>{t[x.id]=tH(x)});return{o:a.map(x=>x.id),t,p:clone(p||[])}};      // 26.21.3 p: the progresses as they were      // taken at the moment the tabs are sent or taken (what is typed later is not in it)
 function baseGet(uid){try{return(JSON.parse(localStorage.getItem(BKEY)||'{}')||{})[uid]||null}catch(e){return null}}
 function baseSet(uid,b){try{const m=JSON.parse(localStorage.getItem(BKEY)||'{}')||{};m[uid]=b;localStorage.setItem(BKEY,JSON.stringify(m))}catch(e){}}
 const cpName=(nm,dv)=>{const x=' · '+(dv||'other');return nm.slice(0,24-x.length)+x};
@@ -1009,22 +1095,23 @@ function tMerge(L,R,B,openId){      // L = this browser, R = the account, B = th
   const out=[];ord.forEach(id=>{out.push(res.get(id));if(cps.has(id))out.push(cps.get(id))});
   if(!out.length)out.push({id:tid(),name:'Tab 1',data:clone(BLANK)});
   return{tabs:out,n}}
-function aTake(nt){      // merged or taken tabs become this browser's tabs: the open tab stays open (by its id); its boxes are loaded again only when its numbers changed
-  const cur=tabs[active],k=cur?nt.findIndex(t=>t.id===cur.id):-1;aBak();
-  tabs=nt;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;
-  if(k<0||tabs[active].data!==cur.data)load(tabs[active].data);else FORMD=tabs[active].data;
+function aTake(nt,np){      // merged or taken tabs become this browser's tabs: the open tab stays open (by its id); its boxes are loaded again only when its numbers (or its progress's four values) changed
+  const cur=tabs[active],k=cur?nt.findIndex(t=>t.id===cur.id):-1,pv=JSON.stringify((pgGet(pgCur())||{}).v);aBak();
+  tabs=nt;if(np)PG=np;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;pgFix();
+  if(k<0||tabs[active].data!==cur.data||JSON.stringify((pgGet(pgCur())||{}).v)!==pv)load(tabs[active].data);else FORMD=tabs[active].data;
   drawTabs();refresh();save(true)}
 function aParse(str){      // the account's text -> {tabs, active}, only well-formed tabs
   try{const o=JSON.parse(str);if(!o||!Array.isArray(o.tabs))return null;
     const t=o.tabs.filter(x=>x&&typeof x.name=='string'&&x.data&&typeof x.data=='object').slice(0,100).map(x=>{const y={name:x.name.slice(0,24),data:x.data};if(typeof x.id=='string'&&x.id.length<40)y.id=x.id;if(x.dv=='phone'||x.dv=='PC')y.dv=x.dv;return y});      // 26.19.3 the id and dv are kept
-    return t.length?{tabs:t,active:Math.min(Math.max(0,o.active|0),t.length-1)}:null}catch(e){return null}
+    return t.length?{tabs:t,active:Math.min(Math.max(0,o.active|0),t.length-1),pg:pgParse(o.pg)}:null}catch(e){return null}      // 26.21.3 pg = null: the account has no progresses yet (an older page saved it)
 }
 const tabsBlank=()=>tabs.every(t=>JSON.stringify(t.data&&t.data.vals)===JSON.stringify(BLANK.vals)&&JSON.stringify(t.data&&t.data.chk)===JSON.stringify(BLANK.chk));      // every tab of this browser still holds the blank values: nothing of its own to lose
 const aBak=()=>{try{localStorage.setItem('sc_tabs_bak',localStorage.getItem(KEY)||'')}catch(e){}};      // the tabs of this browser, once, before the account's tabs replace them
-function aApply(rem){const cur=tabs[active];aBak();tabs=tabIds(rem.tabs.map(t=>({...t})),tabs);let k=cur?tabs.findIndex(t=>t.id===cur.id):-1;if(k<0&&cur)k=tabs.findIndex(t=>t.name===cur.name);active=k>=0?k:rem.active;delPending=false;load(tabs[active].data);drawTabs();refresh();save(true)}      // 25.2.1 the open tab stays open (found by its name); the other device's open tab is taken only when this one is gone
+function aApply(rem){const cur=tabs[active];aBak();tabs=tabIds(rem.tabs.map(t=>({...t})),tabs);let k=cur?tabs.findIndex(t=>t.id===cur.id):-1;if(k<0&&cur)k=tabs.findIndex(t=>t.name===cur.name);active=k>=0?k:rem.active;delPending=false;if(rem.pg)PG=clone(rem.pg);pgFix();load(tabs[active].data);drawTabs();refresh();save(true)}      // 25.2.1 the open tab stays open (found by its name); the other device's open tab is taken only when this one is gone
 function aMerge(rem){      // the account's tabs that this browser lacks are added (a tab with the same name and the same numbers is not added twice; the same name with other numbers gets "2", "3" ...)
   const have=new Set(tabs.map(t=>t.name+'\n'+JSON.stringify(t.data)));let n=0;
   for(const t of rem.tabs){if(have.has(t.name+'\n'+JSON.stringify(t.data)))continue;let nm=t.name,b=nm,k=2;while(tabs.some(x=>x.name===nm))nm=b.slice(0,20)+' '+k++;tabs.push({id:tid(),name:nm,data:t.data,dv:t.dv});n++}
+  (rem.pg||[]).forEach(p=>{if(!pgGet(p.id))PG.push(clone(p))});pgFix();      // 26.21.3 the account's progresses this browser lacks
   return n;
 }
 function astRow(){      // the sync state of the account as a status row: an icon and the text (syncing / fine / a problem); nothing while there is no state
@@ -1056,11 +1143,11 @@ async function syncNow(){
     else{      // the account changed (another device), or this browser has not synced yet
       const rem=aParse(r.str);if(!rem)throw Object.assign(new Error("The tabs on the account could not be read, so nothing was changed."),{code:'BAD'});
       tabIds(rem.tabs,tabs);const B=baseGet(s.uid),slim=a=>JSON.stringify(a.map(t=>[t.id,t.name,t.data]));
-      if(lhash(rem.tabs)===lh&&slim(rem.tabs)===slim(tabs))aDone(aProfOk(r)?r.rev:await fsPut(tok,s.uid,null,r.rev),lh,null,lb);
+      if(hAll(rem.tabs,rem.pg)===lh&&slim(rem.tabs)===slim(tabs))aDone(aProfOk(r)?r.rev:await fsPut(tok,s.uid,null,r.rev),lh,null,lb);
       else if(B){      // 26.19.3 the three-way merge: no choice needed and nothing lost (the user: values must never move between tabs or devices)
-        const m=tMerge(tabs,rem.tabs,B,tabs[active].id);aTake(m.tabs);{const q=aSes();if(q){q.rev=r.rev;q.h=lhash(rem.tabs);aSet(q)}baseSet(s.uid,bSnap(rem.tabs))}      // this browser now holds the account's state too: if the sending below fails (another device sent first, or no connection), the next merge starts from it, so the other device's changes are not taken for both-sides changes
-        const mh=lhash(m.tabs),mb=bSnap(m.tabs),txt=(m.n?m.n+(m.n==1?' tab was':' tabs were')+' changed on two devices: both kept. ':'')+'Saved to the account '+tm()+'.';
-        if(slim(m.tabs)!==slim(rem.tabs))aDone(await fsPut(tok,s.uid,aPay(m.tabs),r.rev),mh,txt,mb);else aDone(r.rev,mh,m.n?txt:'Took the changes of the account '+tm()+'.',mb)}
+        const m=tMerge(tabs,rem.tabs,B,tabs[active].id);aTake(m.tabs,pgMerge(PG,rem.pg||[],B.p,m.tabs));{const q=aSes();if(q){q.rev=r.rev;q.h=hAll(rem.tabs,rem.pg);aSet(q)}baseSet(s.uid,bSnap(rem.tabs,rem.pg))}      // 26.21.3 the progresses are merged the same way (pgMerge)      // this browser now holds the account's state too: if the sending below fails (another device sent first, or no connection), the next merge starts from it, so the other device's changes are not taken for both-sides changes
+        const mh=hAll(m.tabs,PG),mb=bSnap(m.tabs),txt=(m.n?m.n+(m.n==1?' tab was':' tabs were')+' changed on two devices: both kept. ':'')+'Saved to the account '+tm()+'.';
+        if(slim(m.tabs)!==slim(rem.tabs)||JSON.stringify(PG)!==JSON.stringify(rem.pg))aDone(await fsPut(tok,s.uid,aPay(m.tabs),r.rev),mh,txt,mb);else aDone(r.rev,mh,m.n?txt:'Took the changes of the account '+tm()+'.',mb)}
       else if((s.rev&&lh===s.h)||tabsBlank()){aApply(rem);aDone(r.rev,aHash(),'Took the tabs of the account '+tm()+'.',bSnap(tabs))}      // no base yet (the first sync of this browser): no changes of its own here, the account's tabs are taken
       else{SY.conf={rem,rev:r.rev};AP=true;aState('Your choice is needed: this browser and the account differ.',true)}      // no base yet and both changed: the user chooses (once)
     }
@@ -1158,15 +1245,15 @@ async function aView(uid){
     if(!r.exists||!r.str)throw new Error('This user has no saved tabs yet.');
     const rem=aParse(r.str);if(!rem)throw new Error('The saved tabs of this user could not be read.');
     if(!IMP)save(true);      // the admin's own open tab goes into the admin's own tabs first
-    const st=IMP?IMP.stash:{tabs,active};clearTimeout(SY.t);
+    const st=IMP?IMP.stash:{tabs,active,pg:PG,pgl:PGL};clearTimeout(SY.t);
     IMP={uid,name:nm,email:u.email,stash:st};
-    tabs=rem.tabs.map(t=>({name:t.name,data:t.data}));active=rem.active;delPending=false;XPM=null;drawXP();load(tabs[active].data);
+    tabs=rem.tabs.map(t=>({name:t.name,data:t.data}));active=rem.active;PG=rem.pg?clone(rem.pg):[];PGL={};pgFix();delPending=false;XPM=null;drawXP();load(tabs[active].data);
     ADM.st='';AP=false;drawAP();drawImp();drawTabs();refresh();window.scrollTo(0,0);
   }catch(e){ADM.st='';if(ALOST.includes(e.code))aFail(e);else ADM.err=e.message}
   finally{SY.busy=false;drawUL();drawTabs()}
 }
 function impExit(ns){      // back to the admin's own tabs (they were not touched); ns = no sync afterwards
-  if(!IMP)return;const st=IMP.stash;IMP=null;tabs=st.tabs;active=st.active;delPending=false;XPM=null;drawXP();load(tabs[active].data);drawImp();drawTabs();refresh();if(!ns)syncNow();
+  if(!IMP)return;const st=IMP.stash;IMP=null;tabs=st.tabs;active=st.active;PG=st.pg||PG;PGL=st.pgl||{};pgFix();delPending=false;XPM=null;drawXP();load(tabs[active].data);drawImp();drawTabs();refresh();if(!ns)syncNow();
 }
 
 // Google sign-in: the small Firebase library (loaded only when the sign-in panel opens) shows the Google window; its tokens then go into the same direct-API session as an e-mail sign-in, the library keeps no session of its own.
@@ -1259,7 +1346,7 @@ function drawMenu(){      // the menu row above the tabs: one button (signed out
 }
 function drawAP(){      // the account window: a centred modal over the page (sign in / create account / the account / the choice when the account and this browser differ)
   if(syncDebug())setTimeout(calc,0);      // the account became (or stopped being) an admin: the details appear or go
-  const p=$('ap'),w=$('apw');if(!p)return;const open=!!(AP&&FB.key);p.hidden=!open;if(w)w.hidden=!open;document.documentElement.classList.toggle('mlock',open||HP||FMP);
+  const p=$('ap'),w=$('apw');if(!p)return;const open=!!(AP&&FB.key);p.hidden=!open;if(w)w.hidden=!open;document.documentElement.classList.toggle('mlock',!!PGM||open||HP||FMP);
   if(!open){p.innerHTML='';APO=false;return}
   p.classList.toggle('wide',!!SY.conf);
   const s=aSes(),fq=!!(document.activeElement&&document.activeElement.name=='aq');
@@ -1278,7 +1365,7 @@ document.addEventListener('submit',e=>{if(e.target.closest&&e.target.closest('#a
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches&&e.target.matches('#ap input')){e.preventDefault();aMain(e.target.form)}});      // Enter in a box of the panel = its main button (the forms have no submit button of their own)
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.matches&&t.matches('#ap input[name=aq]')){ADM.q=t.value;drawUL()}});      // the admin's user filter
 function drawHP(){      // the 1-on-1 help window: what is offered, the rate, how to book (HELP_RATE, HELP_URL); a centred modal like the account window
-  const p=$('hp'),w=$('hw');if(!p)return;p.hidden=!HP;if(w)w.hidden=!HP;document.documentElement.classList.toggle('mlock',HP||FMP||!!(AP&&FB.key));
+  const p=$('hp'),w=$('hw');if(!p)return;p.hidden=!HP;if(w)w.hidden=!HP;document.documentElement.classList.toggle('mlock',!!PGM||HP||FMP||!!(AP&&FB.key));
   if(!HP){p.innerHTML='';return}
   p.innerHTML=`<div class="amh"><div class="amt">1-on-1 help</div><button class="amx" data-act="hclose" aria-label="Close">\u00d7</button></div><div class="mu">Paid personal help from the author of this calculator, one player at a time.</div>`
     +`<div class="hpo"><b>Stacking</b><span class="mu">Your army planned together: which troops, how many and in which order, for your Leadership, Dominance, Authority and bonuses. For any attack mode.</span></div>`
@@ -1298,7 +1385,7 @@ let MFOCUS=null;      // the button that opened a choice window: the focus goes 
 const mIn=(sel,was)=>{if(!was)MFOCUS=document.activeElement;const b=document.querySelector(sel+' .epl button.on')||document.querySelector(sel+' .epl button');if(b&&!was)b.focus()};
 const mBack=fb=>{const o=MFOCUS;MFOCUS=null;const t=o&&o!==document.body&&document.contains(o)?o:$(fb);if(t)t.focus()};
 function drawEP(){
-  const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',on||FMP||HP||!!(AP&&FB.key));
+  const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',!!PGM||on||FMP||HP||!!(AP&&FB.key));
   if(!on){p.innerHTML='';if(was)mBack('ebtn');return}
   if(EVSM){const it=(n,c)=>'<button type="button" data-act="evs" data-n="'+esc(n)+'"'+(EVSTAR.has(n)?' class="on"':'')+' aria-pressed="'+EVSTAR.has(n)+'">'+evImg(n,c,'epi')+'<span class="epn" data-notr>'+esc(n)+'</span><small class="evst">'+(EVSTAR.has(n)?'\u2605':'\u2606')+'</small></button>';      // 25.5.11 the events to follow: the same window as the epic chooser; a tap follows / unfollows (the window stays open)
     p.innerHTML='<div class="amh"><div class="amt">Choose events</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div><div class="epl"><div class="eplh">Mini events</div>'+EVM.map(m=>it(m[0],m[2])).join('')+(EVK=='seasonal'?'<div class="eplh">Forest events</div>'+EVFN.map(n=>it(n)).join(''):'')+'</div>';
@@ -1328,7 +1415,7 @@ const sh0=x=>{const u=['','K','M','B','T'];let i=0,v=x;while(v>=1e3&&i<4){v/=1e3
 const epShut=()=>{if(EPM||MOM||RLM||EVSM||CPM){EPM=false;MOM=false;RLM=false;EVSM=false;CPM=false;drawEP()}};
 let LGM=false;      // the language chooser (opened by the language row of the menu), a window like the epic chooser
 function drawLG(){
-  const p=$('lgp'),w=$('lgw2');if(!p)return;const was=!p.hidden;p.hidden=!LGM;if(w)w.hidden=!LGM;document.documentElement.classList.toggle('mlock',LGM||EPM||FMP||HP||!!(AP&&FB.key));
+  const p=$('lgp'),w=$('lgw2');if(!p)return;const was=!p.hidden;p.hidden=!LGM;if(w)w.hidden=!LGM;document.documentElement.classList.toggle('mlock',!!PGM||LGM||EPM||FMP||HP||!!(AP&&FB.key));
   if(!LGM){p.innerHTML='';if(was)mBack('lbtn');return}
   const cur=window.i18nCur?window.i18nCur():'en',L=window.i18nLangs?window.i18nLangs():[['en','English']];
   p.innerHTML='<div class="amh"><div class="amt">Choose the language</div><button class="amx" data-act="lclose" aria-label="Close">\u00d7</button></div>'
@@ -1338,7 +1425,7 @@ function drawLG(){
 const lgShut=()=>{if(LGM){LGM=false;drawLG()}};
 let FMP=false,FMPREV=null;      // 14.27: Food settings modal (opened when Preparation clicked with no food)
 function drawFM(){
-  const p=$('fmp'),w=$('fmw');if(!p)return;p.hidden=!FMP;if(w)w.hidden=!FMP;document.documentElement.classList.toggle('mlock',FMP||HP||!!(AP&&FB.key));
+  const p=$('fmp'),w=$('fmw');if(!p)return;p.hidden=!FMP;if(w)w.hidden=!FMP;document.documentElement.classList.toggle('mlock',!!PGM||FMP||HP||!!(AP&&FB.key));
   if(!FMP){p.innerHTML='';return}
   p.innerHTML='<div class="amh"><div class="amt">Troops preparation &amp; revive settings</div><button class="amx" data-act="fclose" aria-label="Close">×</button></div>'
     +'<div class="mu fmi">Enter your Food production to see the numbers to prepare for maximum hits per training.</div>'
@@ -1372,7 +1459,8 @@ document.addEventListener('keydown',e=>{      // the epic and language windows: 
   const bs=[...win.querySelectorAll('.epl button')];if(!bs.length)return;const i=bs.indexOf(document.activeElement);
   let n=k=='ArrowDown'?(i<0?0:i+1):k=='ArrowUp'?(i<0?bs.length-1:i-1):k=='Home'?0:bs.length-1;
   e.preventDefault();bs[Math.max(0,Math.min(bs.length-1,n))].focus()});
-document.addEventListener('keydown',e=>{if(e.key=='Escape'){const md=!!document.querySelector('.amo:not([hidden])');apShut();hpShut();fmShut();epShut();lgShut();if(!md)mmShut()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){const md=!!document.querySelector('.amo:not([hidden])');apShut();hpShut();fmShut();epShut();lgShut();pgShut();if(!md)mmShut()}});
+document.addEventListener('click',e=>{if(PGM&&e.target&&e.target.id=='pgw'&&apDn&&apDn.id=='pgw')pgShut()});
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden){lsPull();syncNow();return}
   if(!ready||IMP||!FB.key||!aSes()||SY.conf)return;      // 26.19.1 the page goes to the background (another app, another browser tab, the screen locks): what was typed is stored and sent to the account at once, not 2.5 s later, so the other device finds it
@@ -2933,7 +3021,7 @@ function runKill(){                                      // Killshot: the rule d
   const slot=x=>{const bs=[...document.querySelectorAll('#tabs .tab[data-t]')];for(const b of bs){const r=b.getBoundingClientRect();if(x<r.left+r.width/2)return +b.dataset.t}return bs.length};      // the index the tab would be put before
   const clr=()=>document.querySelectorAll('#tabs .rdl,#tabs .rdr,#tabs .rdg').forEach(b=>b.classList.remove('rdl','rdr','rdg'));
   const stop=()=>{clearTimeout(tm);if(h&&h.on)setTimeout(()=>{window.RORD=false},0);h=null;clr()};
-  document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const b=e.target.closest&&e.target.closest('#tabs .tab[data-t]');if(!b||tabs.length<2)return;
+  document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const b=e.target.closest&&e.target.closest('#tabs .tab[data-t]');if(!b||pgTabs(pgCur()).length<2)return;
     h={i:+b.dataset.t,b,x:e.clientX,on:false,to:null};clearTimeout(tm);
     tm=setTimeout(()=>{if(!h)return;h.on=true;window.RORD=true;b.classList.add('rdg');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},HOLD)});
   document.addEventListener('pointermove',e=>{if(!h)return;
@@ -2943,7 +3031,7 @@ function runKill(){                                      // Killshot: the rule d
     const bs=[...document.querySelectorAll('#tabs .tab[data-t]')];if(h.to>=bs.length)bs[bs.length-1].classList.add('rdr');else bs[h.to].classList.add('rdl')});
   document.addEventListener('touchmove',e=>{if(window.RORD&&e.cancelable)e.preventDefault()},{passive:false});      // the hold has started: the finger drags the tab, the page does not scroll
   document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#tabs .tab'))e.preventDefault()});
-  const drop=()=>{if(!h)return;const o=h;if(o.on&&o.to!=null){let t=o.to;if(t>o.i)t--;
+  const drop=()=>{if(!h)return;const o=h;if(o.on&&o.to!=null){const vs=pgTabs(pgCur());let t=o.to>=vs.length?vs[vs.length-1]+1:vs[o.to];if(t>o.i)t--;      // 26.21.3 the slot counts the tabs shown (the open progress): its place in tabs
       if(t!==o.i){save();const act=tabs[active],m=tabs.splice(o.i,1)[0];tabs.splice(t,0,m);active=tabs.indexOf(act);delPending=false;stop();drawTabs();save();return}}
     stop()};
   document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',()=>{stop()});
@@ -4279,6 +4367,7 @@ try{
     if((r.ver|0)<3&&tabs.length==1&&tabs[0].name==='Main'){const base=tabs[0].data;tabs=START_TABS.map(n=>({name:n,data:clone(base)}));active=0}}
 }catch(e){}
 if(!tabs)tabs=START_TABS.map(n=>({name:n,data:clone(BLANK)}));tabIds(tabs);
+try{const r=JSON.parse(LSLAST||'null');if(r){PG=pgParse(r.pg)||[];if(r.pgl&&typeof r.pgl=='object')PGL=r.pgl}}catch(e){}pgFix();      // 26.21.3 the first start: every tab goes into Progress 1, with the four values of the open tab
 load(tabs[active].data);
 ready=true;
 drawTabs();

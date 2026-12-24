@@ -20,7 +20,7 @@ h2{font-size:15px;margin:0 0 10px;color:var(--ac);border-bottom:1px solid var(--
 .mdi,.tcw,.pw,#br>.rfx{position:relative;padding:8px 12px;background:var(--bub);color:var(--tx);border:1px solid var(--ac);border-radius:8px;font-size:14px;line-height:1.35}
 .mdi{margin:12px 0 4px}
 .mdi::before,.tcw::before,.pw::before,#br>.rfx::before{content:'';position:absolute;top:-6px;left:50%;width:10px;height:10px;margin-left:-5px;background:var(--bub);border-left:1px solid var(--ac);border-top:1px solid var(--ac);transform:rotate(45deg)}
-.mdi[hidden],.mrow[hidden],.bc[hidden],.mod[hidden],.mnt .mnx,.mnt[aria-expanded=true] .mni,.menu[hidden],.don[hidden],.mbar .hlp[hidden],.amo[hidden],#ap[hidden],#hp[hidden],#fmp[hidden],#epp[hidden],#lgp[hidden],.imp[hidden],.pw[hidden]{display:none}
+.mdi[hidden],.mrow[hidden],.bc[hidden],.mod[hidden],.mnt .mnx,.mnt[aria-expanded=true] .mni,.menu[hidden],.don[hidden],.mbar .hlp[hidden],.amo[hidden],#ap[hidden],#hp[hidden],#fmp[hidden],#epp[hidden],#lgp[hidden],#pgp[hidden],.imp[hidden],.pw[hidden]{display:none}
 .mdi b{color:var(--ac);font-weight:600;letter-spacing:.2px}
 .mdi:not([hidden]){display:flex;align-items:center;gap:14px}
 .mdi .mi{width:64px;flex:none}
@@ -271,7 +271,7 @@ h1 .lg{height:104px;width:auto;display:block;-webkit-user-drag:none;user-select:
 #hmsg{margin:8px 0 0;min-height:1.3em}
 .amo{position:fixed;inset:0;z-index:100;display:flex;padding:16px;background:rgba(8,7,5,.82);overflow:auto;-webkit-overflow-scrolling:touch}
 .mlock{overflow:hidden}
-#ap,#hp,#fmp,#epp,#lgp,#howp{position:relative;box-sizing:border-box;width:min(480px,100%);margin:auto;padding:22px 26px;border:1px solid var(--ac);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.75),0 0 0 1px rgba(217,164,65,.15)}
+#ap,#hp,#fmp,#epp,#lgp,#pgp,#howp{position:relative;box-sizing:border-box;width:min(480px,100%);margin:auto;padding:22px 26px;border:1px solid var(--ac);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.75),0 0 0 1px rgba(217,164,65,.15)}
 #ap.wide{width:min(640px,100%)}
 .amh{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}
 .amt{font:600 21px/1.2 'Cinzel',Georgia,serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ac)}
@@ -677,3 +677,23 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .bsrow .bsb{position:relative;padding-left:22px;padding-right:22px}.bsrow .bsx{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:18px;height:18px;line-height:17px;border-radius:50%;font-size:15px;opacity:.6;cursor:pointer}.bsrow .bsx:hover{opacity:1;background:rgba(127,127,127,.25)}.bsrow .bsrm{border-color:#c94a3a;color:#c94a3a;padding-left:6px;padding-right:6px}
 .hrt{width:1.05em;height:1.05em;vertical-align:-.18em;margin-inline-start:.18em;flex:none}      /* 26.15.4 the mercenary hearts after the Killshot numbers */
 .hrn{white-space:nowrap}      /* 26.15.4 the second Killshot number stays with its heart */
+
+/* 26.21.3 Progress: the button above the tabs, its window, the note in the Troops preparation card */
+#pgbar{margin:12px 0 0;display:flex;min-width:0}
+.pgb{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-width:0;padding:6px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--mu);font:inherit;font-size:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pgb svg{flex:none;display:block}
+.pgb .pgn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ac);font-weight:600}
+@media(hover:hover){.pgb:hover{color:var(--tx);border-color:var(--ac)}}
+.pgl{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.pgr{display:flex;gap:8px;align-items:center;min-width:0}
+.pgr .tli{flex:none;width:40px;height:40px}
+.pgd{flex-wrap:wrap;padding:8px 10px;border:1px solid var(--ac);border-radius:8px}
+.pgd .nb{flex:1 1 100%}
+.pgo{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+.pgo.on{border-color:var(--ac)}
+.pgo .epn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgo small{flex:none;color:var(--mu)}
+.pgin{flex:1 1 auto;min-width:0;box-sizing:border-box;padding:9px 12px;background:#e2cf9e;color:#2a2012;border:1px solid #8a6a2c;border-radius:8px;font:inherit}
+.pgnew{width:100%;justify-content:center;text-align:center}
+.pgnote{margin:10px 0 0;font-size:13px}
+.pgnote b{color:var(--ac);font-weight:600}
