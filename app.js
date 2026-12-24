@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.0.4';
+const APP_VERSION='27.0.5';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -3043,7 +3043,7 @@ function runKill(){                                      // Killshot: the rule d
 }
 // a group with more than 4 cards scrolls sideways: a mouse drag scrolls it (touch and the wheel scroll it natively); a drag is not a click, so it never turns a troop on or off
 (function(){let d=null,moved=false;
-  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const g=e.target.closest&&!e.target.closest('input')&&e.target.closest('.gs.ov,#tabs');if(!g)return;d={g,x:e.clientX,l:g.scrollLeft};moved=false});
+  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const g=e.target.closest&&!e.target.closest('input')&&e.target.closest('.gs.ov,#tabs');if(!g)return;if(g.id=='tabs'&&e.target.closest('.tab[data-t]'))return;d={g,x:e.clientX,l:g.scrollLeft};moved=false});      // 27.0.5 a mouse drag on a tab moves the tab (below); on the free space of the row it scrolls
   document.addEventListener('pointermove',e=>{if(!d||window.RORD)return;const dx=e.clientX-d.x;if(!moved&&Math.abs(dx)>5){moved=true;d.g.classList.add('dg')}if(moved)d.g.scrollLeft=d.l-dx});
   const end=()=>{if(d){d.g.classList.remove('dg');d=null;setTimeout(()=>{moved=false},0)}};
   document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
@@ -3059,7 +3059,7 @@ function runKill(){                                      // Killshot: the rule d
     h={i:+b.dataset.t,b,x:e.clientX,on:false,to:null};clearTimeout(tm);
     tm=setTimeout(()=>{if(!h)return;h.on=true;window.RORD=true;b.classList.add('rdg');if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},HOLD)});
   document.addEventListener('pointermove',e=>{if(!h)return;
-    if(!h.on){if(Math.abs(e.clientX-h.x)>8)clearTimeout(tm);return}      // moved before the hold ended: it is a scroll, not a reorder
+    if(!h.on){if(Math.abs(e.clientX-h.x)<=6)return;clearTimeout(tm);if(e.pointerType!=='mouse')return;h.on=true;window.RORD=true;h.b.classList.add('rdg')}      // touch: moved before the hold ended = a scroll, not a reorder; 27.0.5 a mouse moves the tab at once (the user: on PC it did not work)
     const s=$('tabs'),q=s.getBoundingClientRect();if(e.clientX>q.right-40)s.scrollLeft+=12;else if(e.clientX<q.left+40)s.scrollLeft-=12;
     h.to=slot(e.clientX);document.querySelectorAll('#tabs .rdl,#tabs .rdr').forEach(b=>b.classList.remove('rdl','rdr'));
     const bs=[...document.querySelectorAll('#tabs .tab[data-t]')];if(h.to>=bs.length)bs[bs.length-1].classList.add('rdr');else bs[h.to].classList.add('rdl')});
