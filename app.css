@@ -763,3 +763,6 @@ html[dir=rtl] .tsep:before,html[dir=rtl] .tsep:after{transform:scaleX(-1)}
 #tsepn{min-width:0;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-theme=light] .deck{background:linear-gradient(180deg,#fbf5e6,#efe4c8);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 4px 14px rgba(60,40,10,.12)}
 @media(max-width:600px){.deck{padding:0 8px 2px;border-radius:14px}.tsep{margin-top:16px}}
+/* 27.0.4 Progress settings, with Troops preparation & revive under it */
+.pgh2{display:flex;flex-direction:column;gap:3px;min-width:0}
+.pgh2 small{font:400 14px/1.25 'EB Garamond',Georgia,serif;letter-spacing:0;text-transform:none;color:var(--mu)}
