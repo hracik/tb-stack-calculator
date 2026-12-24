@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.20.1';
+const APP_VERSION='26.20.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -161,7 +161,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('.tctab'))return;      // the Tier check tabs have their own handler (their .vb class and data-t must not reach the view / tab handlers)
   if(tabClick(e))return;
   const ab=e.target.closest('.ab');if(ab){if(ab.disabled)return;if(ab.dataset.a!=ATK){ATK=ab.dataset.a;refresh()}return}      // Attack epic monsters / Attack players
-  const sb=e.target.closest('.sb');if(sb&&!sb.disabled){if(sb.dataset.sh=='train'&&!(v('foodP')>0)&&!fixRev()&&!RENON)FMPREV={cmp:SHOWCMP,shw:$('shw').value};if(SHOWCMP){SHOWCMP=false;try{localStorage.setItem('sc_cmp','0')}catch(x){}}$('shw').value=sb.dataset.sh;calc();if(sb.dataset.sh=='train'&&!(v('foodP')>0)&&!fixRev()&&!RENON){FMP=true;drawFM()}return}      // 26.20.1 Renegades needs no Food production for the Preparation
+  const sb=e.target.closest('.sb');if(sb&&!sb.disabled){if(sb.dataset.sh=='train'&&!(v('foodP')>0)&&!fixRev())FMPREV={cmp:SHOWCMP,shw:$('shw').value};if(SHOWCMP){SHOWCMP=false;try{localStorage.setItem('sc_cmp','0')}catch(x){}}$('shw').value=sb.dataset.sh;calc();if(sb.dataset.sh=='train'&&!(v('foodP')>0)&&!fixRev()){FMP=true;drawFM()}return}
   if(e.target.closest('.tc')){if(!e.target.closest('.tc').disabled){tierBubble();e.target.closest('.tc').blur()}return}      // the Tier check button
   const vb=e.target.closest('.vb');if(vb&&vb.id=='cmpbtn'){SHOWCMP=true;try{localStorage.setItem('sc_cmp',SHOWCMP?'1':'0')}catch(x){}calc();return}
   if(vb){if(!vb.disabled&&vb.dataset.v!=VIEW){VIEW=vb.dataset.v;try{localStorage.setItem('sc_view',VIEW)}catch(x){}calc()}return}
@@ -174,7 +174,7 @@ document.addEventListener('click',e=>{
 
 let VIEW='grouped';try{const sv=localStorage.getItem('sc_view');if(sv=='mobile'||sv=='computer')VIEW=sv}catch(e){}      // result view: Grouped (cards in groups), Mobile (one unit per line) or Computer (two units per line, same order as Mobile). One setting for all tabs.
 let FRX={},TIPS={},STD={h:0,fr:{}},STDN=0,STDT={},STDR={};
-let MUL=1,REVM='top',SHOWTR=false,TOPT={A:0,M:0,U:0},RENP=null,RENON=false;      // 26.20.1 RENP: the Renegades Preparation {K: the attacks = the bonus sets, d: name -> the most units of that stack that die in one attack}; RENON: the Renegades mode is on
+let MUL=1,REVM='top',SHOWTR=false,TOPT={A:0,M:0,U:0},RENP=null;      // 26.20.2 RENP: the Renegades Preparation {K: the attacks at the same time = the bonus sets, x: the extra hits the food left over pays for, dies: the head and buffer stacks}
       // MUL = the hits the Food production pays for with the chosen Revive (rounded DOWN to 2 decimals). REVM = the Revive choice: none / top (the top line) / mon (monsters only) / montop (monsters and top line) / all. SHOWTR = the Preparation button: show the units to prepare instead of the units to hit with. TOPT = the top line: the highest tier in use in the Army (with the engineers), in the Monsters and in the Mercenaries
 const REV=90;      // % of a revived stack that comes back after a hit (rounded down per stack)
 const TEMPLE=[1.04,1.06,1.08,1.11,1.13,1.16,1.19,1.22,1.27,1.33,1.36,1.40,1.44,1.48,1.53,1.58,1.63,1.68,1.74,1.81,1.91,2.02,2.15,2.31,2.51,2.68,2.88,3.13,3.44,3.84,3.93,4.03,4.13,4.23,4.34,4.46,4.59,4.72,4.87,5.02,5.17,5.34,5.52,5.71,5.91];      // 13.1: Temple level 1..45 -> "Troop revival cost is decreased by" (times), from the in-game Temple table. The revival gold of a troop is divided by it.
@@ -492,7 +492,7 @@ const cycTxt=(s,lo,T)=>{      // the cycle of the next trainings: every training
   return`<span class="nt" title="Retrain ${STDN} times, then one adjusting training that uses up the surplus units in stock; then the same again">↺ ${STDN} × → ${adj}</span>`};
 const unitsTxt=s=>{      // units to train: the first hit all of them, every next hit only the ones not revived. A range "for the whole hits - for all the hits": e.g. 2.09 hits -> units for 2 hits - units for 2.09 hits (one number when they are the same; the stack itself when the food pays for 1 hit or less; between 1 and 2 hits the lower number is the stack itself)
   const n=s.n||0,t=x=>x.toLocaleString();
-  if(RENP){const x=n+(RENP.K-1)*(RENP.d[s.name]||0);return`<span class="nb">${t(x)}</span>`+brkTip(s,x,x)}      // 26.20.1 Renegades: the army once + (attacks - 1) x the units that die in one attack
+  if(RENP){const b=RENP.K*n,x=RENP.dies.has(s.name)?b+Math.floor(RENP.x*b+1e-9):b;return`<span class="nb">${t(x)}</span>`+brkTip(s,x,x)}      // 26.20.2 Renegades: K x the stack (K attacks at the same time); the head and the buffer zone also the food left over
   if(!(MUL>1))return`<span class="nb">${t(n)}</span>`+brkTip(s,n,n);
   const {lo,hi}=rangeOf(s);
   if(lo<hi&&TRN[s.name]&&TRN[s.name].pool=='U')return`<span class="nb">${t(lo)}+</span>`;      // a mercenary eats no food, so no upper end: just the lower number and a +
@@ -2863,9 +2863,6 @@ function renCityGP(D,k){const r=renCityRun(D,k,true,null,{quiet:true,leaves:true
   L.sort((a,b)=>a.p-b.p);if(L.length>RENWB){const M=L.slice(1,-1),tot=M.reduce((q,x)=>q+x.pr,0),B=[];let c=0,cur=null;for(const x of M){const bi=Math.min(RENWB-3,Math.floor(c/tot*(RENWB-2)));if(!cur||cur.bi!==bi){cur={bi,p:0,pr:0};B.push(cur)}cur.p+=x.p*x.pr;cur.pr+=x.pr;c+=x.pr}B.forEach(b=>b.p/=b.pr);L=[L[0],...B,L[L.length-1]]}
   let avg=0,lo=Infinity,hi=-Infinity;for(const x of L){const g=renCityRun(D,k,true,null,{quiet:true,wl:x.p}).gold;avg+=x.pr*g;if(g<lo)lo=g;if(g>hi)hi=g}return{avg,lo,hi,won:r.won}}
 const renCityGold=D=>(RENREP[D.l]||[]).map((_,k)=>renCityGP(D,k));
-function renDead(D,d){      // 26.20.1 the Renegades Preparation: the most units of every stack that die in one attack, over every city of the level (the real fight, No random effect) and the two ends of the walls' outcomes (the engineers' Double damage: the walls fall at once, or they hold the longest); d: name -> units, the biggest kept
-  (RENREP[D.l]||[]).forEach((_,k)=>{const r=renCityRun(D,k,true,null,{quiet:true,leaves:true}),L=(r.lv||[]).slice().sort((a,b)=>a.p-b.p),runs=L.length?[L[0],L[L.length-1]].map(x=>renCityRun(D,k,true,null,{quiet:true,wl:x.p})):[r];
-    runs.forEach(x=>x.O.forEach(a=>{const lost=(a.src&&a.src.n||0)-a.n;if(lost>0&&!(d[a.name]>=lost))d[a.name]=lost}))})}      // 26.5.23 the revive gold of every city of the level (the real fight, No random effect; 26.10.3 the walls in proportion)
 // Under the mode buttons ONE of three lists is open at a time: the target order, the hitting order or the battle report (OVK; none at the start). The report and the hitting order are drawn only while they are open.
 let OVK=null;
 const fxOn=P=>!!P&&Object.keys(P).some(k=>/^(dd|ds|dh)[A-Za-z]+$/.test(k)&&P[k]>0);      // the Random effects tile is shown when ANY Double damage / Double strike chance is above 0: the class and army bonuses and the Double strike of the four monster groups
@@ -3475,7 +3472,7 @@ function calcRun0(){
   const food=[...A,...Mo,...U.list].reduce((q,s)=>q+(s.n||0)*foodOf(s.name),0);      // total food consumption of all the units, 25 % less than the plain values (mercenaries use none)
   const noFood=!(v('foodP')>0);      // no Food production: there are no hits to train for, so the Preparation button is off (the choice itself stays saved and comes back when the production is filled in)
   {const rs=$('revm');if(rs){rs.querySelectorAll('option').forEach(o=>{if(FIXHIT[o.value]){o.hidden=!DEV;o.disabled=!DEV}});if(!DEV&&FIXHIT[rs.value])rs.value='top'}}      // the full revive with 10 / 60 hits: debug mode only (a choice left in it falls back to top line)
-  REVM=REVCASES.concat(REVFIX).some(c=>c[0]==$('revm').value)?$('revm').value:'top';SHOWTR=$('shw').value=='train'&&(!!P.ren||!noFood||fixRev()>0);RENON=!!P.ren;      // 26.20.1 the Renegades Preparation needs no Food production
+  REVM=REVCASES.concat(REVFIX).some(c=>c[0]==$('revm').value)?$('revm').value:'top';SHOWTR=$('shw').value=='train'&&(!noFood||fixRev()>0);
   const hl=[...A,...Mo,...U.list];
   TOPT={A:0,M:0,U:0};hl.forEach(s=>{if((s.n||0)>0){const t=TRN[s.name];if(t.tier>TOPT[t.pool])TOPT[t.pool]=t.tier}});      // the top line = the highest tier in use, for the Army, the Monsters and the Mercenaries
   const FR=fullRevive(P,RWB?hl.filter(s=>s!==RWB):hl,[...st.so,...U.ord]),rv=FR.rv,dies=s=>s===RWB||FR.dies(s);if(RWB){const t=TRN[RWB.name];if(t)rv[t.pool]+=Math.floor(RWB.n*REV/100)*(t.gold||0)}      // 26.5.4 the stack the wall kills is revived too      // 13.1, 13.3, 14.12: the revival gold of the whole hit in the full revive (see fullRevive)
@@ -3484,10 +3481,11 @@ function calcRun0(){
   const HIT={};REVCASES.forEach(([k])=>HIT[k]=hitsFor(food,v('foodP')*(100+FOODADD)/100,hl,k));REVFIX.forEach(([k])=>HIT[k]=FIXHIT[k]);      // hits the Food production pays for in every Training case
   {const w=$('prepw'),low=SHOWTR&&!P.ren&&food>0&&!(HIT[REVM]>=1);w.hidden=!low||SHOWCMP;if(low)w.textContent='Food production is too low: it pays for less than 1 hit ('+(HIT[REVM]||0).toFixed(2)+'). The numbers show the whole stacks.'}
   MUL=HIT[REVM]>1?HIT[REVM]:1;FRX=MUL>1?fracSpread(hl,MUL):{};TIPS=tipsFor(hl);STD.h=MUL>1?MUL:0;STD.fr=FRX;STDN=0;STDT=STD.h>0?stdTs(hl):{};if(STD.h>0){let m=Infinity;hl.forEach(x=>{if(!((x.n||0)>0)||x.off||!TRN[x.name]||TRN[x.name].pool=='U')return;const q=stdOf(x),T=stdT(x,q),d=T-q.lo;if(T>0&&d>0)m=Math.min(m,Math.floor(q.lo/d))});STDN=m<Infinity?m:0}      // the chosen Revive: the hits it pays for (1 = the food pays for one hit or less: the units to train are the stack itself)
-  RENP=null;if(SHOWTR&&P.ren){const l=BRD&&BRD.l,d={},sets=[P,...(P.sets||[]).map((b,k)=>msP(P,k))];      // 26.20.1 the Renegades Preparation (the user): one attack per bonus set; the army is trained once, and for every further attack only the units that die (the most of any city); the stacks that lose nothing exactly as they are
-    if(l&&(RENREP[l]||[]).length){const od=[...st.so,...U.ord];sets.forEach((Q,k)=>{const R=k?msRes(Q,{A,Mo,U,st}):{A,Mo,U},ls=[...R.A,...R.Mo,...R.U.list];renDead({P:Q,all:ls,list:ls,order:od,l},d)})}
-    RENP={K:sets.length,d,l:!!(l&&(RENREP[l]||[]).length)};
-    const w=$('prepw');if(w&&!SHOWCMP){w.hidden=false;w.textContent=!RENP.l?'Choose a level: the units that die are known only then. The numbers show the army as it is.':RENP.K>1?'Units for '+RENP.K+' attacks, one per bonus set: the army once, and for every further attack the units that die (the most of any city of the level).':'One bonus set, one attack: the army as it is.'}}
+  RENP=null;if(SHOWTR&&P.ren){      // 26.20.2 the Renegades Preparation (the user): the bonus sets are attacks at the SAME time, so every stack is trained K times (K = the sets); the food left over goes to the stacks that can die - the head and the buffer zone (not the mercenaries: no food) - as more of the same hits, in proportion to their size; the block exactly K times
+    const K=1+(P.sets||[]).length,live=hl.filter(s=>(s.n||0)>0&&!s.off&&TRN[s.name]),can=s=>(s.grp?s.grp!=='REST':false)&&TRN[s.name].pool!='U',fo=s=>s.n*foodOf(s.name);
+    const F=K*live.reduce((q,s)=>q+fo(s),0),R=K*live.filter(can).reduce((q,s)=>q+fo(s),0),fp=v('foodP')*(100+FOODADD)/100;
+    RENP={K,x:fp>F&&R>0?(fp-F)/R:0,low:fp<F,dies:new Set(live.filter(can).map(s=>s.name))};
+    const w=$('prepw');if(w&&!SHOWCMP){w.hidden=false;w.textContent=(K>1?K+' attacks at the same time (one per bonus set): every stack '+K+' times. ':'')+(RENP.low?'Food production is too low for this: the numbers show no extra units.':'The food left over goes to the head and the buffer zone (the stacks that can die).')}}
   document.querySelectorAll('.sb').forEach(b=>b.classList.toggle('on',!SHOWCMP&&(b.dataset.sh=='train')==($('shw').value=='train')));
   if(FMP&&!noFood)fmShut();      // 14.27: close the Food modal if the user entered food elsewhere while it was open
   {const live=[...A,...Mo].filter(x=>x.n>0),eng=live.filter(x=>x.cat=='Engineer').length,mon=live.filter(x=>x.p=='M'),army=live.filter(x=>x.p=='A'&&x.cat!='Engineer').length;
