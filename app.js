@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.5';
+const APP_VERSION='26.21.6';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -626,7 +626,7 @@ const pgVal=t=>Object.fromEntries(PGF.map(f=>{const x=((t&&t.data&&t.data.vals)|
 function pgName(){let n=PG.length+1;while(PG.some(p=>p.name==='Progress '+n))n++;return 'Progress '+n}
 function pgParse(a){if(!Array.isArray(a))return null;const seen=new Set(),o=[];
   for(const p of a.slice(0,50)){if(!p||typeof p.id!='string'||!/^[\w-]{1,40}$/.test(p.id)||seen.has(p.id)||typeof p.name!='string')continue;seen.add(p.id);
-    const v={},pv=p.v&&typeof p.v=='object'?p.v:{};PGF.forEach(f=>{if(typeof pv[f]=='string'||typeof pv[f]=='number')v[f]=String(pv[f]).slice(0,30)});o.push({id:p.id,name:p.name.trim().slice(0,24)||'Progress',v})}
+    const v={},pv=p.v&&typeof p.v=='object'?p.v:{};PGF.forEach(f=>{if(typeof pv[f]=='string'||typeof pv[f]=='number')v[f]=String(pv[f]).slice(0,30)});const q={id:p.id,name:p.name.trim().slice(0,24)||'Progress',v};if(Number.isInteger(p.c)&&p.c>=0&&p.c<8)q.c=p.c;o.push(q)}
   return o.length?o:null}
 function pgFix(){      // every tab's progress exists (a missing one is made, with the numbers of its first tab, the open tab first), and there is one at least
   PG=pgParse(PG)||[];const ids=new Set(PG.map(p=>p.id));
@@ -639,7 +639,7 @@ function pgMerge(L,R,B,T){      // the progresses at a sync, three-way like the 
   for(const id of [...R.map(p=>p.id),...L.map(p=>p.id).filter(id=>!Rm.has(id))]){
     const l=Lm.get(id),r=Rm.get(id),b=Bm&&Bm.get(id);
     if(l&&r){if(!b){out.push(r);continue}      // no base yet (the first sync with progresses): the account's
-      const v={};PGF.forEach(f=>{const x=pick(l.v[f],r.v[f],b.v?b.v[f]:undefined);if(x!==undefined)v[f]=x});out.push({id,name:pick(l.name,r.name,b.name),v})}
+      const v={};PGF.forEach(f=>{const x=pick(l.v[f],r.v[f],b.v?b.v[f]:undefined);if(x!==undefined)v[f]=x});const c=pick(l.c,r.c,b.c),q={id,name:pick(l.name,r.name,b.name),v};if(c!==undefined)q.c=c;out.push(q)}
     else if(l){if(!(b&&J(l)===J(b)&&!used.has(id)))out.push(l)}      // the other device deleted it: gone, unless it changed here since or a tab still belongs to it
     else if(!(b&&J(r)===J(b)&&!used.has(id)))out.push(r)}      // deleted here: gone, unless it changed on the other device since or a tab still belongs to it
   return out}
@@ -675,7 +675,7 @@ function load(d){
   const vals={...BLANK.vals,...(d.vals||{})},chk={...BLANK.chk,...(d.chk||{})};      // what the tab saved always wins; only a box the tab never saved gets the blank value (0)
   Object.entries(vals).forEach(([id,val])=>{const el=$(id);if(el&&!MODE_IDS.includes(id)&&!APP_IDS.includes(id))el.value=id=='epic'&&EPALIAS[val]?EPALIAS[val]:id.startsWith('dh_')?snapDH(val):id=='temple'?tempNorm(val):(val===''&&el.matches(NUMBOX)?'0':val)});
   Object.entries(chk).forEach(([id,c])=>{const el=$(id);if(el)el.checked=c});
-  {const p=pgGet(typeof d.pg=='string'&&d.pg||'p0');if(p&&p.v)PGF.forEach(f=>{const el=$(f);let x=p.v[f];if(!el||x==null)return;if(f=='temple')x=tempNorm(x);if(el.tagName=='SELECT'&&![...el.options].some(o=>o.value===x))return;el.value=x})}      // 26.21.3 the four values of the tab's progress win
+  setTimeout(pgStats,0);{const p=pgGet(typeof d.pg=='string'&&d.pg||'p0');if(p&&p.v)PGF.forEach(f=>{const el=$(f);let x=p.v[f];if(!el||x==null)return;if(f=='temple')x=tempNorm(x);if(el.tagName=='SELECT'&&![...el.options].some(o=>o.value===x))return;el.value=x})}      // 26.21.3 the four values of the tab's progress win
   fmtAll();
   O=(d.O||[]).slice();XS=new Set(d.X||[]);SO=(d.S||[]).slice();
   ATK=d.atk=='players'||d.atk=='monsters'?d.atk:'epics';      // tabs saved before this existed open in Attack epic monsters, in the 4-stack mode
@@ -712,7 +712,6 @@ const ICODUP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke
 const ICODEL='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
 const ICOIMP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/></svg>';
 const ICOMOV='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1"/><path d="M2 13h10"/><path d="m9 16 3-3-3-3"/></svg>';
-const ICOPG='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>';
 const ICODN='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const ICOEXP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>';
 $('tabs').addEventListener('wheel',e=>{const t=$('tabs');if(t.scrollWidth<=t.clientWidth||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;t.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});      // 14.60: on a PC the wheel scrolls the tabs sideways (the drag is in the group below)
@@ -735,7 +734,7 @@ function drawTabs(){
     :`<button class="tli" data-act="ren" aria-label="Rename">${ICOREN}</button><button class="tli" data-act="dup" aria-label="Duplicate">${ICODUP}</button>${pgTabs(pgCur()).length>1?`<button class="tli" data-act="del" aria-label="Delete">${ICODEL}</button>`:''}<button class="tli" data-act="pgmove" aria-label="Move to another progress" title="Move to another progress">${ICOMOV}</button><button class="tli${XPM=='imp'?' on':''}" data-act="imp" aria-label="Import">${ICOIMP}</button><button class="tl${XPM=='exp'?' on':''}" data-act="exp">${ICOEXP}Export</button>`;
   const pc=pgCur(),pp=pgGet(pc)||{name:''};PGL[pc]=tabs[active].id;
   $('tabs').innerHTML='<div id="tabsin">'+tabs.map((t,i)=>pgId(t)!==pc?'':`<button class="tab${i==active?' on':''}" data-t="${i}">${esc(t.name)}</button>`).join('')+'</div>';      // 26.21.3 only the tabs of the open progress
-  {const b=$('pgbar');if(b)b.innerHTML='<button type="button" class="pgb" id="pgbtn" data-act="pgopen" aria-haspopup="dialog">'+ICOPG+'<span class="pgk">Progress</span><span class="pgn" data-notr>'+esc(pp.name)+'</span>'+ICODN+'</button>'}
+  pgHead();
   $('tabtools').innerHTML=tools;tabVis(document.querySelector('#tabs .tab.on'));
 }
 function newName(){const nm=new Set(pgTabs(pgCur()).map(i=>tabs[i].name));let n=nm.size+1;while(nm.has('Tab '+n))n++;return 'Tab '+n}      // 26.21.3 counted in the open progress
@@ -756,7 +755,7 @@ function delTab(){const pc=pgCur(),pos=pgTabs(pc).indexOf(active);tabs.splice(ac
 // 26.21.3 the progress window and its actions
 function pgOpen(id){if(!pgGet(id)||id===pgCur())return;save();PGL[pgCur()]=tabs[active].id;let v=pgTabs(id);if(!v.length){tabs.push({id:tid(),name:'Tab 1',data:pgData(id)});v=[tabs.length-1]}
   const k=tabs.findIndex(t=>t.id===PGL[id]);active=v.includes(k)?k:v[0];delPending=false;load(tabs[active].data);drawTabs();refresh();save()}      // the progress opens on the tab that was open in it last
-function pgAdd(){save();PGL[pgCur()]=tabs[active].id;const id=tid();PG.push({id,name:pgName(),v:pgVal({data:BLANK})});tabs.push({id:tid(),name:'Tab 1',data:pgData(id)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh();save();PGM={ren:id,nw:1};drawPG()}      // a new progress starts blank with one tab, and its name box opens
+function pgAdd(){save();PGL[pgCur()]=tabs[active].id;const id=tid();PG.push({id,name:pgName(),v:pgVal({data:BLANK})});tabs.push({id:tid(),name:'Tab 1',data:pgData(id)});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh();save();pgHead(1);PGM={ren:id,nw:1};drawPG()}      // a new progress starts blank with one tab, and its name box opens
 function pgDel(id){if(PG.length<2||!pgGet(id))return;save();const cur=tabs[active],was=pgId(cur)===id;tabs=tabs.filter(t=>pgId(t)!==id);PG=PG.filter(p=>p.id!==id);delete PGL[id];      // the progress and all its tabs
   if(was){const to=PG[0].id;let v=pgTabs(to);if(!v.length){tabs.push({id:tid(),name:'Tab 1',data:pgData(to)});v=[tabs.length-1]}const k=tabs.findIndex(t=>t.id===PGL[to]);active=v.includes(k)?k:v[0];load(tabs[active].data)}else active=tabs.indexOf(cur);
   delPending=false;PGM={};drawPG();drawTabs();refresh();save()}
@@ -764,31 +763,58 @@ function pgMove(to){const pc=pgCur();if(!pgGet(to)||to===pc)return;save();const 
   const v=pgTabs(pc);if(v.length)active=v[Math.min(Math.max(0,pos),v.length-1)];else{tabs.push({id:tid(),name:'Tab 1',data:pgData(pc)});active=tabs.length-1}
   delPending=false;load(tabs[active].data);drawTabs();refresh();save()}
 function pgMoveNew(){save();const p=pgGet(pgCur()),id=tid();PG.push({id,name:pgName(),v:{...(p?p.v:pgVal({data:BLANK}))}});pgMove(id);PGM={ren:id,nw:1};drawPG()}      // a new progress with the four values of this one (the moved tab's numbers stay the same)
-const pgShut=()=>{if(PGM){PGM=null;drawPG()}};
+// 26.21.6 the progress bar (the user: "improve the ui/ux, impress me"): a crest (the progress's colour and initials) + its name opens the switcher (a drop-down, no window);
+// the four settings show as small values beside it and open the Troops preparation & revive settings in place, under the bar (they are no tab's)
+const PGC=['#c9a043','#b5443b','#3f9a6b','#3d6fb5','#8a5bb8','#c0703a','#2f9aa0','#7d8794'];      // gold, crimson, emerald, sapphire, amethyst, copper, teal, steel
+const pgCol=p=>PGC[p&&Number.isInteger(p.c)?p.c:p&&p.id!=='p0'?xhash(p.id)%8:0];
+const pgIni=n=>{const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(!w.length)return'?';return((w.length>1?w[0][0]+w[1][0]:[...w[0]].slice(0,2).join(''))).toUpperCase()};
+const pgCrest=(p,c,on)=>'<span class="pgcr" style="--pc:'+(c||pgCol(p))+'" aria-hidden="true">'+esc(pgIni(p&&p.name))+(on?'<span class="pgck">'+pgIco('ok',10)+'</span>':'')+'</span>';
+const pgSh=x=>{x=+String(x||'').replace(/[^\d.]/g,'')||0;if(!x)return'\u2013';const u=['','K','M','B','T'];let i=0;while(x>=1e3&&i<4){x/=1e3;i++}return(+x.toPrecision(3)).toLocaleString('en-US')+(i?' '+u[i]:'')};      // 6,053,999 -> 6.05 M
+const PGREV={none:'None',top:'Top line',mon:'Monsters only',montop:'Monsters and top line',all:'All',all10:'Full revive, 10 hits',all60:'Full revive, 60 hits'};
+const PGI={food:'<path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/>',
+  brk:'<path d="M22 20v-9H2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2Z"/><path d="M18 11V4H6v7"/><path d="M15 22v-4a3 3 0 0 0-6 0v4"/><path d="M22 11V9"/><path d="M2 11V9"/><path d="M6 4V2"/><path d="M18 4V2"/><path d="M10 4V2"/><path d="M14 4V2"/>',
+  rev:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/>',
+  tmp:'<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M12 2 20 7H4z"/>',
+  set:'<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  ok:'<path d="M20 6 9 17l-5-5"/>',add:'<path d="M5 12h14"/><path d="M12 5v14"/>'};
+const pgIco=(k,z=16)=>'<svg width="'+z+'" height="'+z+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+PGI[k]+'</svg>';
+let PGO=(()=>{try{return localStorage.getItem('sc_pgset')==='1'}catch(e){return false}})();      // the settings under the bar are open (this browser)
+function pgHead(sw){      // the bar: the crest, the name, the four values; sw = a progress was just opened (the tabs and the crest come in)
+  const p=pgGet(pgCur())||{name:''},b=$('pgbtn'),bar=$('pgbar');if(!b||!bar)return;bar.style.setProperty('--pc',pgCol(p));
+  b.innerHTML=pgCrest(p)+'<span class="pgnm"><span class="pgk">Progress</span><b data-notr>'+esc(p.name)+'</b></span>'+ICODN;b.setAttribute('aria-expanded',String(!!PGM&&!PGM.mv));
+  pgStats();pgBody();
+  if(sw){[$('tabsin'),b.querySelector('.pgcr')].forEach(e=>{if(!e)return;e.classList.remove('pgin2');void e.offsetWidth;e.classList.add('pgin2')})}}
+function pgStats(){const s=$('pgstats');if(!s)return;const r=$('revm'),tp=$('temple'),f=$('foodP'),bk=$('brkL');
+  const it=(k,lab,val,nt)=>'<span class="pgst" title="'+lab+'"><span class="pgsi">'+pgIco(k,15)+'</span><span class="pgsl">'+lab+'</span><span class="pgsv"'+(nt?' data-notr':'')+'>'+val+'</span></span>';
+  const vs=[pgSh(f&&f.value),pgSh(bk&&bk.value),PGREV[r&&r.value]||'',tp?tp.value:''],el=s.querySelectorAll('.pgsv');
+  if(el.length==4){vs.forEach((x,k)=>{if(el[k].textContent!==x)el[k].textContent=x});return}      // the values change in place (a click on the bar while a box sends its change must not lose its target)
+  s.innerHTML='<span class="pgsts">'+it('food','Food prod.',esc(vs[0]),1)+it('brk','Barracks Leadership',esc(vs[1]),1)+it('rev','Revive',esc(vs[2]),0)+it('tmp','Temple',esc(vs[3]),1)+'</span><span class="pgsg">'+pgIco('set',16)+'</span>'}
+function pgBody(){const bd=$('pgbody'),s=$('pgstats');if(!bd)return;bd.classList.toggle('on',PGO);const ib=$('pgbin');if(ib)ib.inert=!PGO;if(s)s.setAttribute('aria-expanded',String(PGO));$('pgbar').classList.toggle('pgop',PGO)}
+function pgToggle(o){PGO=o==null?!PGO:o;try{localStorage.setItem('sc_pgset',PGO?'1':'0')}catch(e){}pgBody()}
+function pgShut(keep){if(!PGM)return;if(PGM.ren&&keep!==false){const i=$('pgin');if(i){const n=i.value.replace(/\s+/g,' ').trim().slice(0,24);if(n)pgSet(PGM.ren,{name:n})}if(PGM.c!=null)pgSet(PGM.ren,{c:PGM.c});save()}PGM=null;drawPG();drawTabs()}      // closing keeps a name being typed
 function drawPG(){
-  const p=$('pgp'),w=$('pgw');if(!p)return;const was=!p.hidden;p.hidden=!PGM;if(w)w.hidden=!PGM;document.documentElement.classList.toggle('mlock',!!PGM||LGM||EPM||FMP||HP||!!(AP&&FB.key));
-  const d1=$('pgd1'),d2=$('pgd2'),ps=$('pgset');      // 26.21.4 the window has three parts: the head (d1), the Troops preparation & revive settings of the open progress (ps: the real boxes, moved out of the tabs, the user) and the list (d2)
-  if(!PGM){d1.innerHTML='';d2.innerHTML='';if(was)mBack('pgbtn');return}
-  const pc=pgCur(),nt=id=>{const n=pgTabs(id).length;return '<small>'+n+(n==1?' tab':' tabs')+'</small>'},X='<button class="amx" data-act="pgx" aria-label="Close" type="button">\u00d7</button>';
-  let h;
-  ps.style.display=PGM.mv?'none':'';
-  let h1;
-  if(PGM.mv){h1='<div class="amh"><div class="amt">Move tab</div>'+X+'</div><div class="mu"><span>Move this tab to another progress:</span> <b data-notr>'+esc(tabs[active].name)+'</b></div>';h='<div class="pgl">'
-    +PG.filter(q=>q.id!==pc).map(q=>'<div class="pgr"><button type="button" class="pgo" data-act="pgmv" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button></div>').join('')
-    +'</div><button type="button" class="tl pgnew" data-act="pgmvnew">+ New progress</button>'}
-  else{h1='<div class="amh"><div class="amt">Progress</div>'+X+'</div>';h='<div class="eplh pgh">Your progresses</div><div class="pgl">'
-    +PG.map(q=>{const n=pgTabs(q.id).length;
-      if(PGM.ren===q.id)return '<div class="pgr"><input type="text" class="pgin" id="pgin" maxlength="24" value="'+esc(q.name)+'" aria-label="Name of the progress"></div>';
-      if(PGM.del===q.id)return '<div class="pgr pgd"><span class="nb"><span>Delete</span> <b data-notr>'+esc(q.name)+'</b> <span>'+(n==1?'and its tab?':'and its '+n+' tabs?')+'</span></span><button type="button" class="tl" data-act="pgdel" data-p="'+q.id+'">Yes, delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></div>';
-      return '<div class="pgr"><button type="button" class="pgo'+(q.id===pc?' on':'')+'" data-act="pgpick" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button><button type="button" class="tli" data-act="pgren" data-p="'+q.id+'" aria-label="Rename">'+ICOREN+'</button>'+(PG.length>1?'<button type="button" class="tli" data-act="pgdq" data-p="'+q.id+'" aria-label="Delete">'+ICODEL+'</button>':'')+'</div>'}).join('')
-    +'</div><button type="button" class="tl pgnew" data-act="pgadd">+ New progress</button>'}
-  d1.innerHTML=h1;d2.innerHTML=h;
+  const p=$('pgpop'),b=$('pgbtn');if(!p)return;const was=!p.hidden;p.hidden=!PGM;if(b)b.setAttribute('aria-expanded',String(!!PGM&&!PGM.mv));$('pgbar').classList.toggle('pgpo',!!PGM);
+  if(!PGM){const fo=p.contains(document.activeElement)||document.activeElement===document.body;p.innerHTML='';if(was&&fo&&b)b.focus({preventScroll:true});return}      // closed: the focus goes back to the button
+  const pc=pgCur(),meta=q=>{const n=pgTabs(q.id).length;return '<small>'+n+(n==1?' tab':' tabs')+'</small>'};
+  const row=q=>{const on=q.id===pc;
+    if(PGM.ren===q.id){const c=PGM.c!=null?PGC[PGM.c]:pgCol(q),ci=PGM.c!=null?PGM.c:PGC.indexOf(pgCol(q));
+      return '<div class="pgr pged" style="--pc:'+c+'">'+pgCrest({name:PGM.nm!=null?PGM.nm:q.name},c)+'<input type="text" class="pgin" id="pgin" maxlength="24" value="'+esc(PGM.nm!=null?PGM.nm:q.name)+'" aria-label="Name of the progress" autocomplete="off" spellcheck="false">'
+        +'<div class="pgsw" role="radiogroup" aria-label="Colour">'+PGC.map((x,k)=>'<button type="button" class="pgdot'+(k===ci?' on':'')+'" style="--pc:'+x+'" data-act="pgcol" data-c="'+k+'" role="radio" aria-checked="'+(k===ci)+'" aria-label="Colour '+(k+1)+'"></button>').join('')+'</div>'
+        +'<button type="button" class="tl pgok" data-act="pgok">'+pgIco('ok',15)+'<span>Done</span></button></div>'}
+    if(PGM.del===q.id){const n=pgTabs(q.id).length;return '<div class="pgr pgdel" style="--pc:'+pgCol(q)+'">'+pgCrest(q)+'<span class="pgq"><span>Delete</span> <b data-notr>'+esc(q.name)+'</b> <span>'+(n==1?'and its tab?':'and its '+n+' tabs?')+'</span></span><span class="pgqa"><button type="button" class="tl pgx2" data-act="pgdel" data-p="'+q.id+'">Delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></span></div>'}
+    return '<div class="pgr'+(on?' on':'')+'" style="--pc:'+pgCol(q)+'"><button type="button" class="pgo" data-act="'+(PGM.mv?'pgmv':'pgpick')+'" data-p="'+q.id+'"'+(on&&!PGM.mv?' aria-current="true"':'')+'>'+pgCrest(q,0,on&&!PGM.mv)+'<span class="pgnm2"><b data-notr>'+esc(q.name)+'</b>'+meta(q)+'</span></button>'
+      +(PGM.mv?'':'<button type="button" class="tli" data-act="pgren" data-p="'+q.id+'" aria-label="Rename">'+ICOREN+'</button>'+(PG.length>1?'<button type="button" class="tli" data-act="pgdq" data-p="'+q.id+'" aria-label="Delete">'+ICODEL+'</button>':''))+'</div>'};
+  const list=PGM.mv?PG.filter(q=>q.id!==pc):PG;
+  p.innerHTML=(PGM.mv?'<div class="pgph"><span>Move</span> <b data-notr>'+esc(tabs[active].name)+'</b> <span>to</span></div>':'')
+    +'<div class="prl">'+list.map(row).join('')+'</div><button type="button" class="pgnew" data-act="'+(PGM.mv?'pgmvnew':'pgadd')+'">'+pgIco('add',16)+'<span>New progress</span></button>';
+  p.classList.toggle('pgmvm',!!PGM.mv);
   const inp=$('pgin');
-  if(inp){if(!was)MFOCUS=document.activeElement;inp.focus({preventScroll:true});inp.select();let done=false;
-    const fin=ok=>{if(done)return;done=true;const id=PGM&&PGM.ren;if(ok&&id){const n=inp.value.replace(/\s+/g,' ').trim().slice(0,24);if(n)pgSet(id,{name:n})}if(PGM)PGM=ok&&PGM.nw?null:{};drawPG();drawTabs();save()};      // the name of a new progress: Enter closes the window
-    inp.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();fin(true)}else if(e.key=='Escape'){e.stopPropagation();fin(false)}});inp.addEventListener('blur',()=>fin(true))}
-  else if(!was){MFOCUS=document.activeElement;const b=p.querySelector('.amx');if(b)b.focus({preventScroll:true})}
+  if(inp){inp.focus({preventScroll:true});if(!PGM.sel){inp.select();PGM.sel=1}else{const e=inp.value.length;inp.setSelectionRange(e,e)}
+    inp.addEventListener('input',()=>{PGM.nm=inp.value;const c=p.querySelector('.pged .pgcr');if(c)c.textContent=pgIni(inp.value)});
+    inp.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();const nw=PGM.nw;pgCommit();if(nw)pgShut()}else if(e.key=='Escape'){e.stopPropagation();e.preventDefault();PGM={mv:false};drawPG()}})}
+  else if(!was){const f=p.querySelector('.pgr.on .pgo')||p.querySelector('.pgo')||p.querySelector('.pgnew');if(f)f.focus({preventScroll:true})}
 }
+function pgCommit(){if(!PGM||!PGM.ren)return;const i=$('pgin'),id=PGM.ren;if(i){const n=i.value.replace(/\s+/g,' ').trim().slice(0,24);if(n)pgSet(id,{name:n})}if(PGM.c!=null)pgSet(id,{c:PGM.c});PGM={};save();drawPG();drawTabs()}
 function rename(i){
   const b=document.querySelector(`.tab[data-t="${i}"]`);if(!b)return;
   const inp=document.createElement('input');inp.type='text';inp.className='tabin';inp.value=tabs[i].name;inp.maxLength=24;
@@ -808,16 +834,19 @@ function tabClick(e){
     if((k=='lpick'||k=='epick'||k=='rpick')&&!a.dataset.d){a.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a));a.dataset.d='1';setTimeout(()=>a.click(),140);return}      // a choice window: the clicked item becomes the highlighted one at once (the old one loses it), then the window closes a moment later
     if(k=='ren')rename(active);
     else if(k=='dup')dupTab();
-    else if(k=='pgopen'){PGM={};drawPG()}
+    else if(k=='pgopen'){if(PGM&&!PGM.mv)pgShut();else{PGM={};drawPG()}}
     else if(k=='pgx')pgShut();
-    else if(k=='pgpick'){pgOpen(a.dataset.p);pgShut()}
+    else if(k=='pgset')pgToggle();
+    else if(k=='pgpick'){const id=a.dataset.p,sw=id!==pgCur();PGM=null;drawPG();pgOpen(id);if(sw)pgHead(1)}
     else if(k=='pgren'){PGM={ren:a.dataset.p};drawPG()}
+    else if(k=='pgcol'){PGM.c=+a.dataset.c;const i=$('pgin');if(i)PGM.nm=i.value;drawPG()}
+    else if(k=='pgok')pgCommit();
     else if(k=='pgdq'){PGM={del:a.dataset.p};drawPG()}
     else if(k=='pgno'){PGM={};drawPG()}
     else if(k=='pgdel')pgDel(a.dataset.p);
     else if(k=='pgadd')pgAdd();
-    else if(k=='pgmove'){PGM={mv:true};drawPG()}
-    else if(k=='pgmv'){pgMove(a.dataset.p);pgShut()}
+    else if(k=='pgmove'){if(PGM&&PGM.mv)pgShut();else{PGM={mv:true};drawPG()}}
+    else if(k=='pgmv'){const id=a.dataset.p;PGM=null;drawPG();pgMove(id);pgFlash(id)}
     else if(k=='pgmvnew')pgMoveNew();
     else if(k=='del'){delPending=true;drawTabs()}
     else if(k=='yes')delTab();
@@ -1349,7 +1378,7 @@ function drawMenu(){      // the menu row above the tabs: one button (signed out
 }
 function drawAP(){      // the account window: a centred modal over the page (sign in / create account / the account / the choice when the account and this browser differ)
   if(syncDebug())setTimeout(calc,0);      // the account became (or stopped being) an admin: the details appear or go
-  const p=$('ap'),w=$('apw');if(!p)return;const open=!!(AP&&FB.key);p.hidden=!open;if(w)w.hidden=!open;document.documentElement.classList.toggle('mlock',!!PGM||open||HP||FMP);
+  const p=$('ap'),w=$('apw');if(!p)return;const open=!!(AP&&FB.key);p.hidden=!open;if(w)w.hidden=!open;document.documentElement.classList.toggle('mlock',open||HP||FMP);
   if(!open){p.innerHTML='';APO=false;return}
   p.classList.toggle('wide',!!SY.conf);
   const s=aSes(),fq=!!(document.activeElement&&document.activeElement.name=='aq');
@@ -1368,7 +1397,7 @@ document.addEventListener('submit',e=>{if(e.target.closest&&e.target.closest('#a
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches&&e.target.matches('#ap input')){e.preventDefault();aMain(e.target.form)}});      // Enter in a box of the panel = its main button (the forms have no submit button of their own)
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.matches&&t.matches('#ap input[name=aq]')){ADM.q=t.value;drawUL()}});      // the admin's user filter
 function drawHP(){      // the 1-on-1 help window: what is offered, the rate, how to book (HELP_RATE, HELP_URL); a centred modal like the account window
-  const p=$('hp'),w=$('hw');if(!p)return;p.hidden=!HP;if(w)w.hidden=!HP;document.documentElement.classList.toggle('mlock',!!PGM||HP||FMP||!!(AP&&FB.key));
+  const p=$('hp'),w=$('hw');if(!p)return;p.hidden=!HP;if(w)w.hidden=!HP;document.documentElement.classList.toggle('mlock',HP||FMP||!!(AP&&FB.key));
   if(!HP){p.innerHTML='';return}
   p.innerHTML=`<div class="amh"><div class="amt">1-on-1 help</div><button class="amx" data-act="hclose" aria-label="Close">\u00d7</button></div><div class="mu">Paid personal help from the author of this calculator, one player at a time.</div>`
     +`<div class="hpo"><b>Stacking</b><span class="mu">Your army planned together: which troops, how many and in which order, for your Leadership, Dominance, Authority and bonuses. For any attack mode.</span></div>`
@@ -1388,7 +1417,7 @@ let MFOCUS=null;      // the button that opened a choice window: the focus goes 
 const mIn=(sel,was)=>{if(!was)MFOCUS=document.activeElement;const b=document.querySelector(sel+' .epl button.on')||document.querySelector(sel+' .epl button');if(b&&!was)b.focus()};
 const mBack=fb=>{const o=MFOCUS;MFOCUS=null;const t=o&&o!==document.body&&document.contains(o)?o:$(fb);if(t)t.focus()};
 function drawEP(){
-  const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',!!PGM||on||FMP||HP||!!(AP&&FB.key));
+  const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',on||FMP||HP||!!(AP&&FB.key));
   if(!on){p.innerHTML='';if(was)mBack('ebtn');return}
   if(EVSM){const it=(n,c)=>'<button type="button" data-act="evs" data-n="'+esc(n)+'"'+(EVSTAR.has(n)?' class="on"':'')+' aria-pressed="'+EVSTAR.has(n)+'">'+evImg(n,c,'epi')+'<span class="epn" data-notr>'+esc(n)+'</span><small class="evst">'+(EVSTAR.has(n)?'\u2605':'\u2606')+'</small></button>';      // 25.5.11 the events to follow: the same window as the epic chooser; a tap follows / unfollows (the window stays open)
     p.innerHTML='<div class="amh"><div class="amt">Choose events</div><button class="amx" data-act="eclose" aria-label="Close">\u00d7</button></div><div class="epl"><div class="eplh">Mini events</div>'+EVM.map(m=>it(m[0],m[2])).join('')+(EVK=='seasonal'?'<div class="eplh">Forest events</div>'+EVFN.map(n=>it(n)).join(''):'')+'</div>';
@@ -1418,7 +1447,7 @@ const sh0=x=>{const u=['','K','M','B','T'];let i=0,v=x;while(v>=1e3&&i<4){v/=1e3
 const epShut=()=>{if(EPM||MOM||RLM||EVSM||CPM){EPM=false;MOM=false;RLM=false;EVSM=false;CPM=false;drawEP()}};
 let LGM=false;      // the language chooser (opened by the language row of the menu), a window like the epic chooser
 function drawLG(){
-  const p=$('lgp'),w=$('lgw2');if(!p)return;const was=!p.hidden;p.hidden=!LGM;if(w)w.hidden=!LGM;document.documentElement.classList.toggle('mlock',!!PGM||LGM||EPM||FMP||HP||!!(AP&&FB.key));
+  const p=$('lgp'),w=$('lgw2');if(!p)return;const was=!p.hidden;p.hidden=!LGM;if(w)w.hidden=!LGM;document.documentElement.classList.toggle('mlock',LGM||EPM||FMP||HP||!!(AP&&FB.key));
   if(!LGM){p.innerHTML='';if(was)mBack('lbtn');return}
   const cur=window.i18nCur?window.i18nCur():'en',L=window.i18nLangs?window.i18nLangs():[['en','English']];
   p.innerHTML='<div class="amh"><div class="amt">Choose the language</div><button class="amx" data-act="lclose" aria-label="Close">\u00d7</button></div>'
@@ -1428,7 +1457,7 @@ function drawLG(){
 const lgShut=()=>{if(LGM){LGM=false;drawLG()}};
 let FMP=false,FMPREV=null;      // 14.27: Food settings modal (opened when Preparation clicked with no food)
 function drawFM(){
-  const p=$('fmp'),w=$('fmw');if(!p)return;p.hidden=!FMP;if(w)w.hidden=!FMP;document.documentElement.classList.toggle('mlock',!!PGM||FMP||HP||!!(AP&&FB.key));
+  const p=$('fmp'),w=$('fmw');if(!p)return;p.hidden=!FMP;if(w)w.hidden=!FMP;document.documentElement.classList.toggle('mlock',FMP||HP||!!(AP&&FB.key));
   if(!FMP){p.innerHTML='';return}
   p.innerHTML='<div class="amh"><div class="amt">Troops preparation &amp; revive settings</div><button class="amx" data-act="fclose" aria-label="Close">×</button></div>'
     +'<div class="mu fmi">Enter your Food production to see the numbers to prepare for maximum hits per training.</div>'
@@ -1463,7 +1492,11 @@ document.addEventListener('keydown',e=>{      // the epic and language windows: 
   let n=k=='ArrowDown'?(i<0?0:i+1):k=='ArrowUp'?(i<0?bs.length-1:i-1):k=='Home'?0:bs.length-1;
   e.preventDefault();bs[Math.max(0,Math.min(bs.length-1,n))].focus()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'){const md=!!document.querySelector('.amo:not([hidden])');apShut();hpShut();fmShut();epShut();lgShut();pgShut();if(!md)mmShut()}});
-document.addEventListener('click',e=>{if(PGM&&e.target&&e.target.id=='pgw'&&apDn&&apDn.id=='pgw')pgShut()});
+document.addEventListener('pointerdown',e=>{if(PGM&&e.target&&e.target.closest&&!e.target.closest('#pgpop,#pgbtn,[data-act=pgmove]'))pgShut()});      // 26.21.6 a press outside the switcher closes it (a name being typed is kept)
+document.addEventListener('keydown',e=>{if(!PGM||!(e.key=='ArrowDown'||e.key=='ArrowUp'))return;const p=$('pgpop');if(!p||!p.contains(document.activeElement)||document.activeElement.id=='pgin')return;      // the arrows walk the switcher
+  const it=[...p.querySelectorAll('.pgo,.pgnew')],k=it.indexOf(document.activeElement);e.preventDefault();const n=it[(k+(e.key=='ArrowDown'?1:-1)+it.length)%it.length];if(n)n.focus()});
+function pgFlash(id){const q=pgGet(id),b=$('pgbtn');if(!q||!b)return;const t=document.createElement('span');t.className='pgfly';t.innerHTML=pgCrest(q);b.appendChild(t);setTimeout(()=>t.remove(),900)}      // a moved tab: the crest of its new progress flies up from the button
+document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#pgset'))pgStats()});document.addEventListener('change',e=>{if(e.target&&e.target.closest&&e.target.closest('#pgset'))pgStats()});
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden){lsPull();syncNow();return}
   if(!ready||IMP||!FB.key||!aSes()||SY.conf)return;      // 26.19.1 the page goes to the background (another app, another browser tab, the screen locks): what was typed is stored and sent to the account at once, not 2.5 s later, so the other device finds it
