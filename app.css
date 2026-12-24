@@ -695,5 +695,8 @@ html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):
 .pgo small{flex:none;color:var(--mu)}
 .pgin{flex:1 1 auto;min-width:0;box-sizing:border-box;padding:9px 12px;background:#e2cf9e;color:#2a2012;border:1px solid #8a6a2c;border-radius:8px;font:inherit}
 .pgnew{width:100%;justify-content:center;text-align:center}
-.pgnote{margin:10px 0 0;font-size:13px}
-.pgnote b{color:var(--ac);font-weight:600}
+#pgset{background:none;border:0;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);border-radius:0;padding:12px 0;margin:14px 0}      /* 26.21.4 the settings of the open progress, inside the Progress window */
+#pgset>h2{font-size:14px;margin:0 0 4px}
+.pgof{margin:0 0 6px;font-size:13px}
+.pgof b{color:var(--ac);font-weight:600}
+.pgh{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}

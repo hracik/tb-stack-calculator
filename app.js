@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.3';
+const APP_VERSION='26.21.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -735,7 +735,7 @@ function drawTabs(){
     :`<button class="tli" data-act="ren" aria-label="Rename">${ICOREN}</button><button class="tli" data-act="dup" aria-label="Duplicate">${ICODUP}</button>${pgTabs(pgCur()).length>1?`<button class="tli" data-act="del" aria-label="Delete">${ICODEL}</button>`:''}<button class="tli" data-act="pgmove" aria-label="Move to another progress" title="Move to another progress">${ICOMOV}</button><button class="tli${XPM=='imp'?' on':''}" data-act="imp" aria-label="Import">${ICOIMP}</button><button class="tl${XPM=='exp'?' on':''}" data-act="exp">${ICOEXP}Export</button>`;
   const pc=pgCur(),pp=pgGet(pc)||{name:''};PGL[pc]=tabs[active].id;
   $('tabs').innerHTML='<div id="tabsin">'+tabs.map((t,i)=>pgId(t)!==pc?'':`<button class="tab${i==active?' on':''}" data-t="${i}">${esc(t.name)}</button>`).join('')+'</div>';      // 26.21.3 only the tabs of the open progress
-  {const b=$('pgbar');if(b)b.innerHTML='<button type="button" class="pgb" id="pgbtn" data-act="pgopen" aria-haspopup="dialog">'+ICOPG+'<span class="pgk">Progress</span><span class="pgn" data-notr>'+esc(pp.name)+'</span>'+ICODN+'</button>';const n=$('pgnote');if(n)n.innerHTML='<span>The same in every tab of this progress:</span> <b data-notr>'+esc(pp.name)+'</b>'}
+  {const b=$('pgbar');if(b)b.innerHTML='<button type="button" class="pgb" id="pgbtn" data-act="pgopen" aria-haspopup="dialog">'+ICOPG+'<span class="pgk">Progress</span><span class="pgn" data-notr>'+esc(pp.name)+'</span>'+ICODN+'</button>'}
   $('tabtools').innerHTML=tools;tabVis(document.querySelector('#tabs .tab.on'));
 }
 function newName(){const nm=new Set(pgTabs(pgCur()).map(i=>tabs[i].name));let n=nm.size+1;while(nm.has('Tab '+n))n++;return 'Tab '+n}      // 26.21.3 counted in the open progress
@@ -767,24 +767,27 @@ function pgMoveNew(){save();const p=pgGet(pgCur()),id=tid();PG.push({id,name:pgN
 const pgShut=()=>{if(PGM){PGM=null;drawPG()}};
 function drawPG(){
   const p=$('pgp'),w=$('pgw');if(!p)return;const was=!p.hidden;p.hidden=!PGM;if(w)w.hidden=!PGM;document.documentElement.classList.toggle('mlock',!!PGM||LGM||EPM||FMP||HP||!!(AP&&FB.key));
-  if(!PGM){p.innerHTML='';if(was)mBack('pgbtn');return}
+  const d1=$('pgd1'),d2=$('pgd2'),ps=$('pgset');      // 26.21.4 the window has three parts: the head (d1), the Troops preparation & revive settings of the open progress (ps: the real boxes, moved out of the tabs, the user) and the list (d2)
+  if(!PGM){d1.innerHTML='';d2.innerHTML='';if(was)mBack('pgbtn');return}
   const pc=pgCur(),nt=id=>{const n=pgTabs(id).length;return '<small>'+n+(n==1?' tab':' tabs')+'</small>'},X='<button class="amx" data-act="pgx" aria-label="Close" type="button">\u00d7</button>';
   let h;
-  if(PGM.mv)h='<div class="amh"><div class="amt">Move tab</div>'+X+'</div><div class="mu"><span>Move this tab to another progress:</span> <b data-notr>'+esc(tabs[active].name)+'</b></div><div class="pgl">'
+  ps.style.display=PGM.mv?'none':'';{const o=$('pgof');if(o)o.innerHTML='<span>The same in every tab of this progress:</span> <b data-notr>'+esc((pgGet(pc)||{}).name||'')+'</b>'}
+  let h1;
+  if(PGM.mv){h1='<div class="amh"><div class="amt">Move tab</div>'+X+'</div><div class="mu"><span>Move this tab to another progress:</span> <b data-notr>'+esc(tabs[active].name)+'</b></div>';h='<div class="pgl">'
     +PG.filter(q=>q.id!==pc).map(q=>'<div class="pgr"><button type="button" class="pgo" data-act="pgmv" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button></div>').join('')
-    +'</div><button type="button" class="tl pgnew" data-act="pgmvnew">+ New progress</button>';
-  else h='<div class="amh"><div class="amt">Progress</div>'+X+'</div><div class="mu">Every progress has its own tabs. Food production, Barracks Leadership, Revive and Temple are the same in all of its tabs.</div><div class="pgl">'
+    +'</div><button type="button" class="tl pgnew" data-act="pgmvnew">+ New progress</button>'}
+  else{h1='<div class="amh"><div class="amt">Progress</div>'+X+'</div><div class="mu">Every progress has its own tabs and its own Troops preparation &amp; revive settings.</div>';h='<div class="eplh pgh">Your progresses</div><div class="pgl">'
     +PG.map(q=>{const n=pgTabs(q.id).length;
       if(PGM.ren===q.id)return '<div class="pgr"><input type="text" class="pgin" id="pgin" maxlength="24" value="'+esc(q.name)+'" aria-label="Name of the progress"></div>';
       if(PGM.del===q.id)return '<div class="pgr pgd"><span class="nb"><span>Delete</span> <b data-notr>'+esc(q.name)+'</b> <span>'+(n==1?'and its tab?':'and its '+n+' tabs?')+'</span></span><button type="button" class="tl" data-act="pgdel" data-p="'+q.id+'">Yes, delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></div>';
       return '<div class="pgr"><button type="button" class="pgo'+(q.id===pc?' on':'')+'" data-act="pgpick" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button><button type="button" class="tli" data-act="pgren" data-p="'+q.id+'" aria-label="Rename">'+ICOREN+'</button>'+(PG.length>1?'<button type="button" class="tli" data-act="pgdq" data-p="'+q.id+'" aria-label="Delete">'+ICODEL+'</button>':'')+'</div>'}).join('')
-    +'</div><button type="button" class="tl pgnew" data-act="pgadd">+ New progress</button>';
-  p.innerHTML=h;
+    +'</div><button type="button" class="tl pgnew" data-act="pgadd">+ New progress</button>'}
+  d1.innerHTML=h1;d2.innerHTML=h;
   const inp=$('pgin');
   if(inp){if(!was)MFOCUS=document.activeElement;inp.focus({preventScroll:true});inp.select();let done=false;
     const fin=ok=>{if(done)return;done=true;const id=PGM&&PGM.ren;if(ok&&id){const n=inp.value.replace(/\s+/g,' ').trim().slice(0,24);if(n)pgSet(id,{name:n})}if(PGM)PGM=ok&&PGM.nw?null:{};drawPG();drawTabs();save()};      // the name of a new progress: Enter closes the window
     inp.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();fin(true)}else if(e.key=='Escape'){e.stopPropagation();fin(false)}});inp.addEventListener('blur',()=>fin(true))}
-  else if(!was){MFOCUS=document.activeElement;const b=p.querySelector('.pgo.on')||p.querySelector('.pgo')||p.querySelector('.pgnew');if(b)b.focus({preventScroll:true})}
+  else if(!was){MFOCUS=document.activeElement;const b=p.querySelector('.amx');if(b)b.focus({preventScroll:true})}
 }
 function rename(i){
   const b=document.querySelector(`.tab[data-t="${i}"]`);if(!b)return;
