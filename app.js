@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.4';
+const APP_VERSION='26.21.5';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -771,12 +771,12 @@ function drawPG(){
   if(!PGM){d1.innerHTML='';d2.innerHTML='';if(was)mBack('pgbtn');return}
   const pc=pgCur(),nt=id=>{const n=pgTabs(id).length;return '<small>'+n+(n==1?' tab':' tabs')+'</small>'},X='<button class="amx" data-act="pgx" aria-label="Close" type="button">\u00d7</button>';
   let h;
-  ps.style.display=PGM.mv?'none':'';{const o=$('pgof');if(o)o.innerHTML='<span>The same in every tab of this progress:</span> <b data-notr>'+esc((pgGet(pc)||{}).name||'')+'</b>'}
+  ps.style.display=PGM.mv?'none':'';
   let h1;
   if(PGM.mv){h1='<div class="amh"><div class="amt">Move tab</div>'+X+'</div><div class="mu"><span>Move this tab to another progress:</span> <b data-notr>'+esc(tabs[active].name)+'</b></div>';h='<div class="pgl">'
     +PG.filter(q=>q.id!==pc).map(q=>'<div class="pgr"><button type="button" class="pgo" data-act="pgmv" data-p="'+q.id+'"><span class="epn" data-notr>'+esc(q.name)+'</span>'+nt(q.id)+'</button></div>').join('')
     +'</div><button type="button" class="tl pgnew" data-act="pgmvnew">+ New progress</button>'}
-  else{h1='<div class="amh"><div class="amt">Progress</div>'+X+'</div><div class="mu">Every progress has its own tabs and its own Troops preparation &amp; revive settings.</div>';h='<div class="eplh pgh">Your progresses</div><div class="pgl">'
+  else{h1='<div class="amh"><div class="amt">Progress</div>'+X+'</div>';h='<div class="eplh pgh">Your progresses</div><div class="pgl">'
     +PG.map(q=>{const n=pgTabs(q.id).length;
       if(PGM.ren===q.id)return '<div class="pgr"><input type="text" class="pgin" id="pgin" maxlength="24" value="'+esc(q.name)+'" aria-label="Name of the progress"></div>';
       if(PGM.del===q.id)return '<div class="pgr pgd"><span class="nb"><span>Delete</span> <b data-notr>'+esc(q.name)+'</b> <span>'+(n==1?'and its tab?':'and its '+n+' tabs?')+'</span></span><button type="button" class="tl" data-act="pgdel" data-p="'+q.id+'">Yes, delete</button><button type="button" class="tl" data-act="pgno">Cancel</button></div>';
@@ -967,7 +967,7 @@ function importText(txt){
   save();let npg='';{const p=pgGet(pgCur());if(p&&PGF.every(f=>d.vals[f]===p.v[f])){if(p.id!=='p0')d.pg=p.id}      // 26.21.3 the same four values as the open progress: the tab joins it; else it gets a new progress of its own with its values (so nothing of the open progress changes, and the imported numbers stay as they were)
     else{npg=nm;let k2=2;while(PG.some(x=>x.name===npg))npg=nm.slice(0,20)+' '+k2++;const id=tid();PG.push({id,name:npg,v:Object.fromEntries(PGF.map(f=>[f,d.vals[f]]))});d.pg=id}}
   tabs.push({id:tid(),name:nm,data:d,dv:DEVK});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
-  return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”'+(npg?' in the new progress “'+npg+'” (its Food production, Barracks Leadership, Revive or Temple differ from the open progress).':'.')};
+  return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”'+(npg?' in the new progress “'+npg+'”.':'.')};
 }
 function xRead(){
   const t=$('xt'),r=importText(t.value);
