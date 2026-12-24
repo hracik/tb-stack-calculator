@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.1';
+const APP_VERSION='26.21.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -3485,7 +3485,7 @@ function calcRun0(){
     const K=1+(P.sets||[]).length,live=hl.filter(s=>(s.n||0)>0&&!s.off&&TRN[s.name]),mT=[...new Set(live.filter(s=>TRN[s.name].pool=='M').map(s=>TRN[s.name].tier))].sort((a,b)=>b-a).slice(0,3),can=s=>TRN[s.name].pool=='M'?mT.includes(TRN[s.name].tier):(s.grp?s.grp!=='REST':false)&&TRN[s.name].pool!='U',fo=s=>s.n*foodOf(s.name);      // 26.21.1 the top 3 monster tiers in use share the food left over too (the user: not because they die - the players usually have them already)
     const F=K*live.reduce((q,s)=>q+fo(s),0),R=K*live.filter(can).reduce((q,s)=>q+fo(s),0),fp=v('foodP')*(100+FOODADD)/100;
     RENP={K,x:fp>F&&R>0?(fp-F)/R:0,low:fp<F,dies:new Set(live.filter(can).map(s=>s.name))};
-    const w=$('prepw');if(w&&!SHOWCMP){w.hidden=false;w.innerHTML=(K>1?'<span>'+K+' attacks at the same time (one per bonus set): every stack '+K+' times.</span> ':'')+'<span>'+(RENP.low?'Food production is too low for this: the numbers show no extra units.':'The food left over goes to the head, the buffer zone (the stacks that can die) and the top 3 monster tiers.')+'</span>'}}
+    }
   document.querySelectorAll('.sb').forEach(b=>b.classList.toggle('on',!SHOWCMP&&(b.dataset.sh=='train')==($('shw').value=='train')));
   if(FMP&&!noFood)fmShut();      // 14.27: close the Food modal if the user entered food elsewhere while it was open
   {const live=[...A,...Mo].filter(x=>x.n>0),eng=live.filter(x=>x.cat=='Engineer').length,mon=live.filter(x=>x.p=='M'),army=live.filter(x=>x.p=='A'&&x.cat!='Engineer').length;
