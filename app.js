@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='26.21.6';
+const APP_VERSION='26.21.7';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -731,7 +731,7 @@ function drawTabs(){
   if(XPM=='exp'&&XTAB!==tabs[active]){XPM=null;drawXP()}      // the export text belongs to the tab it was made in
   const tools=delPending
     ?`<span class="nb">Delete "${esc(tabs[active].name)}"?</span><button class="tl" data-act="yes">Yes, delete</button><button class="tl" data-act="no">Cancel</button>`
-    :`<button class="tli" data-act="ren" aria-label="Rename">${ICOREN}</button><button class="tli" data-act="dup" aria-label="Duplicate">${ICODUP}</button>${pgTabs(pgCur()).length>1?`<button class="tli" data-act="del" aria-label="Delete">${ICODEL}</button>`:''}<button class="tli" data-act="pgmove" aria-label="Move to another progress" title="Move to another progress">${ICOMOV}</button><button class="tli${XPM=='imp'?' on':''}" data-act="imp" aria-label="Import">${ICOIMP}</button><button class="tl${XPM=='exp'?' on':''}" data-act="exp">${ICOEXP}Export</button>`;
+    :`<button class="tli" data-act="ren" aria-label="Rename">${ICOREN}</button><button class="tli" data-act="dup" aria-label="Duplicate">${ICODUP}</button>${pgTabs(pgCur()).length>1?`<button class="tli" data-act="del" aria-label="Delete">${ICODEL}</button>`:''}${PG.length>1?`<button class="tli" data-act="pgmove" aria-label="Move to another progress" title="Move to another progress">${ICOMOV}</button>`:''}<button class="tli${XPM=='imp'?' on':''}" data-act="imp" aria-label="Import">${ICOIMP}</button><button class="tl${XPM=='exp'?' on':''}" data-act="exp">${ICOEXP}Export</button>`;
   const pc=pgCur(),pp=pgGet(pc)||{name:''};PGL[pc]=tabs[active].id;
   $('tabs').innerHTML='<div id="tabsin">'+tabs.map((t,i)=>pgId(t)!==pc?'':`<button class="tab${i==active?' on':''}" data-t="${i}">${esc(t.name)}</button>`).join('')+'</div>';      // 26.21.3 only the tabs of the open progress
   pgHead();
@@ -762,7 +762,6 @@ function pgDel(id){if(PG.length<2||!pgGet(id))return;save();const cur=tabs[activ
 function pgMove(to){const pc=pgCur();if(!pgGet(to)||to===pc)return;save();const pos=pgTabs(pc).indexOf(active),m=tabs.splice(active,1)[0],nd={...m.data};if(to==='p0')delete nd.pg;else nd.pg=to;tabs.push({...m,data:nd,dv:DEVK});      // the open tab goes to the end of the other progress (it takes that progress's four values); this progress stays open on its next tab
   const v=pgTabs(pc);if(v.length)active=v[Math.min(Math.max(0,pos),v.length-1)];else{tabs.push({id:tid(),name:'Tab 1',data:pgData(pc)});active=tabs.length-1}
   delPending=false;load(tabs[active].data);drawTabs();refresh();save()}
-function pgMoveNew(){save();const p=pgGet(pgCur()),id=tid();PG.push({id,name:pgName(),v:{...(p?p.v:pgVal({data:BLANK}))}});pgMove(id);PGM={ren:id,nw:1};drawPG()}      // a new progress with the four values of this one (the moved tab's numbers stay the same)
 // 26.21.6 the progress bar (the user: "improve the ui/ux, impress me"): a crest (the progress's colour and initials) + its name opens the switcher (a drop-down, no window);
 // the four settings show as small values beside it and open the Troops preparation & revive settings in place, under the bar (they are no tab's)
 const PGC=['#c9a043','#b5443b','#3f9a6b','#3d6fb5','#8a5bb8','#c0703a','#2f9aa0','#7d8794'];      // gold, crimson, emerald, sapphire, amethyst, copper, teal, steel
@@ -806,7 +805,7 @@ function drawPG(){
       +(PGM.mv?'':'<button type="button" class="tli" data-act="pgren" data-p="'+q.id+'" aria-label="Rename">'+ICOREN+'</button>'+(PG.length>1?'<button type="button" class="tli" data-act="pgdq" data-p="'+q.id+'" aria-label="Delete">'+ICODEL+'</button>':''))+'</div>'};
   const list=PGM.mv?PG.filter(q=>q.id!==pc):PG;
   p.innerHTML=(PGM.mv?'<div class="pgph"><span>Move</span> <b data-notr>'+esc(tabs[active].name)+'</b> <span>to</span></div>':'')
-    +'<div class="prl">'+list.map(row).join('')+'</div><button type="button" class="pgnew" data-act="'+(PGM.mv?'pgmvnew':'pgadd')+'">'+pgIco('add',16)+'<span>New progress</span></button>';
+    +'<div class="prl">'+list.map(row).join('')+'</div>'+(PGM.mv?'':'<button type="button" class="pgnew" data-act="pgadd">'+pgIco('add',16)+'<span>New progress</span></button>');      // 26.21.7 a tab moves only to a progress that exists (the user)
   p.classList.toggle('pgmvm',!!PGM.mv);
   const inp=$('pgin');
   if(inp){inp.focus({preventScroll:true});if(!PGM.sel){inp.select();PGM.sel=1}else{const e=inp.value.length;inp.setSelectionRange(e,e)}
@@ -847,7 +846,6 @@ function tabClick(e){
     else if(k=='pgadd')pgAdd();
     else if(k=='pgmove'){if(PGM&&PGM.mv)pgShut();else{PGM={mv:true};drawPG()}}
     else if(k=='pgmv'){const id=a.dataset.p;PGM=null;drawPG();pgMove(id);pgFlash(id)}
-    else if(k=='pgmvnew')pgMoveNew();
     else if(k=='del'){delPending=true;drawTabs()}
     else if(k=='yes')delTab();
     else if(k=='no'){delPending=false;drawTabs()}
