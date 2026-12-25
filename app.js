@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.1.0';
+const APP_VERSION='27.1.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -702,7 +702,7 @@ function save(q){      // q = true: only store, do not schedule the account sync
      if(r&&Array.isArray(r.tabs)&&r.tabs.length){const mine=tabs[active],nt=tabIds(r.tabs,tabs);let k=nt.findIndex(t=>t.id===mine.id);
        if(chg){if(k>=0)nt[k]={...nt[k],data:mine.data,dv:mine.dv};else{nt.push(mine);k=nt.length-1}}
        tabs=nt;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;{const q=pgParse(r.pg);if(q){PG=q;if(pch)pgSet(pch.id,{v:pch.v})}}pgFix();
-       if(!chg||k<0)load(tabs[active].data);else{FORMD=tabs[active].data;FORMS=js}
+       if(!chg||k<0)loadKeep(tabs[active].data,k>=0);else{FORMD=tabs[active].data;FORMS=js}
        setTimeout(()=>{drawTabs();calc()},0)}}}
   try{const str=JSON.stringify({tabs,active,ver:3,pg:PG,pgl:PGL});localStorage.setItem(KEY,str);LSLAST=str}catch(e){}
   if(q!==true&&FB.key&&aSes()&&!SY.conf){clearTimeout(SY.t);SY.pend=true;SY.t=setTimeout(syncNow,2500)}      // signed in: the account is updated 2.5 s after the last change (SY.pend: a change waits to be sent, 26.19.1)
@@ -745,9 +745,13 @@ function lsPull(){
   if(!raw||raw===LSLAST)return;LSLAST=raw;let r=null;try{r=JSON.parse(raw)}catch(e){return}
   if(!r||!Array.isArray(r.tabs)||!r.tabs.length||(JSON.stringify(r.tabs)===JSON.stringify(tabs)&&JSON.stringify(pgParse(r.pg)||PG)===JSON.stringify(PG)))return;
   const cur=tabs[active],nt=tabIds(r.tabs,tabs);let k=cur?nt.findIndex(t=>t.id===cur.id):-1;if(k<0&&cur)k=nt.findIndex(t=>t.name===cur.name);      // 26.19.3 the open tab is found by its id
-  tabs=nt;active=k>=0?k:Math.min(Math.max(0,r.active|0),tabs.length-1);delPending=false;{const q=pgParse(r.pg);if(q)PG=q}pgFix();load(tabs[active].data);drawTabs();refresh();
+  tabs=nt;active=k>=0?k:Math.min(Math.max(0,r.active|0),tabs.length-1);delPending=false;{const q=pgParse(r.pg);if(q)PG=q}pgFix();loadKeep(tabs[active].data,k>=0);drawTabs();refresh();
 }
 window.addEventListener('storage',e=>{if(e.key===KEY)lsPull()});
+// 27.1.1 the user: "Renegade set 2 overwrote set 1 on one device": a sync (or another window) loaded the open tab again, and it jumped back from set 2 to set 1 without a word, so the numbers typed next went into set 1.
+// The open tab loaded again stays on the bonus set it showed; when only its progress's values changed, they go into their boxes and nothing else is loaded again
+function loadKeep(d,same){const k=BACT;load(d);if(same&&k>0&&BSETS[k]&&bsOn())bsGo(k,true)}
+function pgForm(){const p=pgGet(pgCur());if(!p||!p.v)return;PGF.forEach(f=>{const el=$(f);let x=p.v[f];if(!el||x==null)return;if(f=='temple')x=tempNorm(x);if(el.tagName=='SELECT'&&![...el.options].some(o=>o.value===x))return;el.value=x});fmtAll();pgStats();FORMS=JSON.stringify(snap())}
 function switchTab(i){if(i==active)return;save();active=i;delPending=false;load(tabs[i].data);drawTabs();refresh()}
 function addTab(){save();tabs.push({id:tid(),name:newName(),data:pgData(pgCur())});active=tabs.length-1;delPending=false;load(tabs[active].data);drawTabs();refresh()}
 function dupTab(){save();const src=tabs[active];tabs.splice(active+1,0,{id:tid(),name:src.name+' copy',data:clone(src.data),dv:DEVK});active++;FORMD=tabs[active].data;delPending=false;drawTabs();refresh()}      // the boxes now belong to the copy (the same numbers)
@@ -1128,7 +1132,7 @@ function tMerge(L,R,B,openId){      // L = this browser, R = the account, B = th
 function aTake(nt,np){      // merged or taken tabs become this browser's tabs: the open tab stays open (by its id); its boxes are loaded again only when its numbers (or its progress's four values) changed
   const cur=tabs[active],k=cur?nt.findIndex(t=>t.id===cur.id):-1,pv=JSON.stringify((pgGet(pgCur())||{}).v);aBak();
   tabs=nt;if(np)PG=np;active=k>=0?k:Math.min(active,nt.length-1);delPending=false;pgFix();
-  if(k<0||tabs[active].data!==cur.data||JSON.stringify((pgGet(pgCur())||{}).v)!==pv)load(tabs[active].data);else FORMD=tabs[active].data;
+  if(k<0||tabs[active].data!==cur.data)loadKeep(tabs[active].data,k>=0);else{FORMD=tabs[active].data;if(JSON.stringify((pgGet(pgCur())||{}).v)!==pv)pgForm()}      // 27.1.1 only the progress's values changed: they go into their boxes, nothing else is loaded again
   drawTabs();refresh();save(true)}
 function aParse(str){      // the account's text -> {tabs, active}, only well-formed tabs
   try{const o=JSON.parse(str);if(!o||!Array.isArray(o.tabs))return null;
