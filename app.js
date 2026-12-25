@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.1.1';
+const APP_VERSION='27.1.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1501,10 +1501,12 @@ function pgFlash(id){const q=pgGet(id),b=$('pgbtn');if(!q||!b)return;const t=doc
 document.addEventListener('input',e=>{if(e.target&&e.target.closest&&e.target.closest('#pgset'))pgStats()});document.addEventListener('change',e=>{if(e.target&&e.target.closest&&e.target.closest('#pgset'))pgStats()});
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden){lsPull();syncNow();return}
+  if(ready&&!IMP&&(CALCT||SAVET)&&!(FB.key&&aSes()&&!SY.conf)){clearTimeout(SAVET);SAVET=0;save(true);return}      // 27.1.2 not signed in: what was typed is stored on the way out too (a reload right after typing lost it)
   if(!ready||IMP||!FB.key||!aSes()||SY.conf)return;      // 26.19.1 the page goes to the background (another app, another browser tab, the screen locks): what was typed is stored and sent to the account at once, not 2.5 s later, so the other device finds it
   if(CALCT||SAVET){clearTimeout(SAVET);SAVET=0;save(true)}
   if(SY.pend||SY.busy||aHash()!==(aSes()||{}).h){clearTimeout(SY.t);syncNow()}});
 window.addEventListener('online',()=>{lsPull();syncNow()});
+window.addEventListener('pagehide',()=>{if(ready&&!IMP&&(CALCT||SAVET)){clearTimeout(SAVET);SAVET=0;save(true)}});      // 27.1.2 a reload or a closed page right after typing
 
 
 const DISP=['Flying','Mounted','Ranged','Melee'];
@@ -4406,10 +4408,18 @@ try{
 }catch(e){}
 if(!tabs)tabs=START_TABS.map(n=>({name:n,data:clone(BLANK)}));tabIds(tabs);
 try{const r=JSON.parse(LSLAST||'null');if(r){PG=pgParse(r.pg)||[];if(r.pgl&&typeof r.pgl=='object')PGL=r.pgl}}catch(e){}pgFix();      // 26.21.3 the first start: every tab goes into Progress 1, with the four values of the open tab
+// 27.1.2 the user: "Renegade set 2 overwrote set 1 - no input changed, maybe just a page refresh; two pages were open in Chrome". When Chrome brings back a page it had put away (a background tab it unloaded,
+// a restored session), it puts back the values the boxes held then - AFTER the page has loaded the tab into them, and without a word. The boxes then held set 2 (or another tab) while the page thought they held set 1 (or this tab),
+// and the next save stored them there. So: the boxes are never brought back by the browser (autocomplete off; the sign-in boxes keep theirs), and when the parsing ends the boxes are checked against the tab: anything the browser changed is loaded again
+document.querySelectorAll('input,select,textarea').forEach(e=>{if(!e.hasAttribute('autocomplete')&&!/^(email|password)$/.test(e.type))e.setAttribute('autocomplete','off')});
 load(tabs[active].data);
 ready=true;
 drawTabs();
 refresh();
+{const chk=w=>{if(!ready||IMP||!tabs||!tabs[active]||tabs[active].data!==FORMD)return;const js=JSON.stringify(snap());if(js===FORMS)return;
+   try{const a=JSON.parse(localStorage.getItem('sc_tabguard')||'[]');a.push({t:Date.now(),from:'(the browser)',to:tabs[active].name,st:'the browser put back old box values ('+w+'): the tab was loaded again'});localStorage.setItem('sc_tabguard',JSON.stringify(a.slice(-10)))}catch(e){}
+   load(tabs[active].data);drawTabs();refresh()};
+ document.addEventListener('DOMContentLoaded',()=>chk('page start'));window.addEventListener('pageshow',e=>chk(e.persisted?'back':'page shown'))}
 pgApply();
 if(FB.key&&aSes())syncNow();      // signed in before: pick up the account's changes (or send this browser's)
 
