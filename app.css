@@ -834,3 +834,10 @@ html[dir=rtl] .tsep:before,html[dir=rtl] .tsep:after{transform:scaleX(-1)}
 @media(max-width:600px){.evqg,.evqg.k4{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -2px;padding:2px 2px 4px;scrollbar-width:none}.evqg::-webkit-scrollbar{display:none}.evqt{flex:0 0 72%;scroll-snap-align:start}.evqkg span{max-width:42vw}.evqall{display:none}.evqfold{margin-inline-start:auto}}
 @media(prefers-reduced-motion:reduce){.evq *{animation:none!important;transition:none!important}}
 html[data-theme=light] .evqi,html[data-theme=light] .evqpi{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+/* 27.4.4 no header: the line of coming events, by time, scrollable, with the fold button at its end */
+.evqline{display:flex;align-items:center;gap:6px;min-width:0}
+.evqline .evqsum{flex:1 1 auto;min-width:0;animation:none}
+.evq:not(.col) .evqline{margin:0 0 8px}
+.evqpl.fol{border-color:color-mix(in srgb,var(--ac) 45%,var(--bd))}
+.evqpl.now{border-color:color-mix(in srgb,var(--ec) 60%,var(--bd))}
+@media(max-width:600px){.evqline .evqfold{margin-inline-start:0}}
