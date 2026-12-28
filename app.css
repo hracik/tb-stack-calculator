@@ -620,7 +620,8 @@ html[data-theme=light]{--bub:#fff3d6;--bg:#f4eddb;--card:#fffaf0;--tx:#2a2012;--
 .rlv .rlp{display:flex;flex-wrap:nowrap;gap:6px}
 .rlv .rlp .rlr{white-space:nowrap}
 a.nvb{text-decoration:none}
-html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):not(#evq):not(.ft){display:none !important}
+html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):not(#pgbar):not(.ft){display:none !important}      /* 27.4.8 the progress box (with the events) on every page */
+html[data-pg] #pgbar{margin-bottom:14px}
 .pgx h2{margin-bottom:10px}
 .atk.evk{grid-template-columns:repeat(2,minmax(0,1fr));margin:4px 0 14px}
 .atk.evk::before{width:calc(50% - 3px)}
@@ -848,3 +849,8 @@ html[dir=rtl] .evqline .evqsum.fr:not(.fl){-webkit-mask-image:linear-gradient(27
 .evqpl.fol{border-color:color-mix(in srgb,var(--ac) 45%,var(--bd))}
 .evqpl.now{border-color:color-mix(in srgb,var(--ec) 60%,var(--bd))}
 @media(max-width:600px){.evqline .evqfold{margin-inline-start:0}}
+/* 27.4.8 the events are part of the progress box (the user: "make it part of progress, in the same box") */
+.pgbar .evq{margin:0;padding:8px 12px 10px;border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent)}
+.pgbar .evq.col{padding-bottom:9px}
+.pgbar .evqt{background:linear-gradient(155deg,color-mix(in srgb,var(--ec) 14%,var(--bg)) 0%,color-mix(in srgb,var(--bg) 70%,var(--card)) 60%)}
+.pgbar .evqpl{background:linear-gradient(90deg,color-mix(in srgb,var(--ec) 16%,var(--bg)),color-mix(in srgb,var(--bg) 70%,var(--card)))}

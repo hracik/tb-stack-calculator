@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.4.7';
+const APP_VERSION='27.4.8';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -798,7 +798,7 @@ function pgBody(){const bd=$('pgbody'),s=$('pgstats');if(!bd)return;bd.classList
 function pgToggle(o){PGO=o==null?!PGO:o;try{localStorage.setItem('sc_pgset',PGO?'1':'0')}catch(e){}pgBody()}
 function pgShut(keep){if(!PGM)return;if(PGM.ren&&keep!==false){const i=$('pgin');if(i){const n=i.value.replace(/\s+/g,' ').trim().slice(0,24);if(n)pgSet(PGM.ren,{name:n})}if(PGM.c!=null)pgSet(PGM.ren,{c:PGM.c});save()}PGM=null;drawPG();drawTabs()}      // closing keeps a name being typed
 function drawPG(){
-  const p=$('pgpop'),b=$('pgbtn');if(!p)return;const was=!p.hidden;p.hidden=!PGM;if(b)b.setAttribute('aria-expanded',String(!!PGM&&!PGM.mv));$('pgbar').classList.toggle('pgpo',!!PGM);
+  const p=$('pgpop'),b=$('pgbtn');if(!p)return;const was=!p.hidden;p.hidden=!PGM;{const tp=b&&b.closest('.pgtop');if(tp)p.style.top=(tp.offsetTop+tp.offsetHeight+6)+'px'}      // 27.4.8 under the top line of the box (the events and the settings come below it)if(b)b.setAttribute('aria-expanded',String(!!PGM&&!PGM.mv));$('pgbar').classList.toggle('pgpo',!!PGM);
   if(!PGM){const fo=p.contains(document.activeElement)||document.activeElement===document.body;p.innerHTML='';if(was&&fo&&b)b.focus({preventScroll:true});return}      // closed: the focus goes back to the button
   const pc=pgCur(),meta=q=>{const n=pgTabs(q.id).length,k=q.k||EVK0;return '<small><span>'+n+(n==1?' tab':' tabs')+'</span><span> \u00b7 </span><span>'+(k=='seasonal'?'Seasonal':'Regular')+'</span></small>'};
   const row=q=>{const on=q.id===pc;
