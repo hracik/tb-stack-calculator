@@ -765,54 +765,72 @@ html[dir=rtl] .tsep:before,html[dir=rtl] .tsep:after{transform:scaleX(-1)}
 /* 27.0.4 Progress settings, with Troops preparation & revive under it */
 .pgh2{display:flex;flex-direction:column;gap:3px;min-width:0}
 .pgh2 small{font:400 14px/1.25 'EB Garamond',Georgia,serif;letter-spacing:0;text-transform:none;color:var(--mu)}
-/* 27.4.1 the event strip on every page: the mini event now, the forest event (Seasonal), what to prepare, the followed events */
-.evq{margin:14px 0 6px}
-.evqh{display:flex;align-items:center;gap:10px;margin:0 2px 9px;min-width:0}
-.evqlive{flex:none;width:8px;height:8px;border-radius:50%;background:#5fbf6a;box-shadow:0 0 0 0 rgba(95,191,106,.55);animation:evqpulse 2.2s ease-out infinite}
-@keyframes evqpulse{0%{box-shadow:0 0 0 0 rgba(95,191,106,.55)}70%,100%{box-shadow:0 0 0 7px rgba(95,191,106,0)}}
-.evqtt{font:600 13px/1 'Cinzel',Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}
-.evqkg{display:inline-flex;align-items:center;gap:6px;min-width:0;padding:4px 10px;border:1px solid var(--bd);border-radius:999px;background:none;color:var(--mu);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:color .15s,border-color .15s}
+/* 27.4.1 the event strip on every page; 27.4.2 smaller, compact, folds to one line (the user) */
+.evq{margin:12px 0 4px}
+.evqh{display:flex;align-items:center;gap:8px;margin:0 0 7px;min-width:0}
+.evq.col .evqh{margin:0 0 6px}
+.evqlive{flex:none;width:7px;height:7px;border-radius:50%;background:#5fbf6a;animation:evqpulse 2.2s ease-out infinite}
+@keyframes evqpulse{0%{box-shadow:0 0 0 0 rgba(95,191,106,.55)}70%,100%{box-shadow:0 0 0 6px rgba(95,191,106,0)}}
+.evqtt{font:600 12px/1 'Cinzel',Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}
+.evqkg{display:inline-flex;align-items:center;gap:5px;min-width:0;padding:3px 9px;border:1px solid var(--bd);border-radius:999px;background:none;color:var(--mu);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;transition:color .15s,border-color .15s}
 .evqkg svg{flex:none}
-.evqall{margin-inline-start:auto;display:inline-flex;align-items:center;gap:2px;color:var(--mu);font-size:13px;text-decoration:none;white-space:nowrap}
-@media(hover:hover){.evqkg:hover,.evqall:hover{color:var(--ac);border-color:var(--ac)}}
-.evqg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.evqkg span{overflow:hidden;text-overflow:ellipsis}
+.evqall{margin-inline-start:auto;color:var(--mu);font-size:12.5px;text-decoration:none;white-space:nowrap}
+.evqfold{flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--bd);border-radius:50%;background:none;color:var(--mu);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .25s,color .15s,border-color .15s}
+.evqfold[aria-expanded=true]{transform:rotate(180deg)}
+@media(hover:hover){.evqkg:hover,.evqall:hover,.evqfold:hover{color:var(--ac);border-color:var(--ac)}}
+.evqfold:focus-visible,.evqkg:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* the tiles */
+.evqg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;animation:evqin .22s ease-out}
 .evqg.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.evqt{--ec:rgb(201,160,67);position:relative;display:flex;flex-direction:column;gap:7px;min-width:0;padding:11px 12px 12px;border:1px solid var(--bd);border-radius:12px;background:linear-gradient(155deg,color-mix(in srgb,var(--ec) 16%,var(--card)) 0%,var(--card) 58%);color:var(--tx);font:inherit;text-align:start;text-decoration:none;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:border-color .2s,transform .2s,box-shadow .2s}
-.evqt:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--ec),transparent 75%);opacity:.9}
-@media(hover:hover){.evqt:hover{border-color:color-mix(in srgb,var(--ec) 55%,var(--bd));transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.28)}}
+@keyframes evqin{from{opacity:0;transform:translateY(-4px)}}
+.evqt{--ec:rgb(201,160,67);position:relative;display:flex;flex-direction:column;gap:5px;min-width:0;padding:8px 10px 9px;border:1px solid var(--bd);border-radius:10px;background:linear-gradient(155deg,color-mix(in srgb,var(--ec) 14%,var(--card)) 0%,var(--card) 60%);color:var(--tx);font:inherit;text-align:start;text-decoration:none;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:border-color .2s,box-shadow .2s}
+.evqt:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--ec),transparent 75%)}
+@media(hover:hover){.evqt:hover{border-color:color-mix(in srgb,var(--ec) 55%,var(--bd));box-shadow:0 6px 16px rgba(0,0,0,.25)}}
 .evqt:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-.evqk{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mu)}
-.evql{flex:none;width:6px;height:6px;border-radius:50%;background:var(--ec);box-shadow:0 0 8px var(--ec);animation:evqblink 1.6s ease-in-out infinite}
+.evqk{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}
+.evqk>span:first-child{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evqkr{flex:none;font-size:11.5px;letter-spacing:0;text-transform:none}
+.evqkr [data-notr]{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
+.evql{display:inline-block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--ec);box-shadow:0 0 7px var(--ec);animation:evqblink 1.6s ease-in-out infinite}
 @keyframes evqblink{50%{opacity:.35}}
-.evqm{display:flex;align-items:center;gap:10px;min-width:0}
-.evqm b{min-width:0;font-weight:600;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.evqi{display:block;flex:none;width:34px;height:34px;border-radius:7px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
-.evqt .evd{flex:none;width:12px;height:12px}
-.evqs{font-size:13px;color:var(--mu)}
-.evqs b{font-size:16px;font-weight:600;color:var(--tx);font-variant-numeric:tabular-nums}
+.evqm{display:flex;align-items:center;gap:8px;min-width:0}
+.evqm b{min-width:0;font-weight:600;font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evqi{display:block;flex:none;width:24px;height:24px;border-radius:5px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.evqt .evd{flex:none;width:10px;height:10px}
 .evqna{font-style:italic}
-.evqbar{position:relative;display:block;height:4px;border-radius:4px;background:color-mix(in srgb,var(--bd) 70%,transparent);overflow:hidden}
-.evqbar i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:linear-gradient(90deg,var(--ec),var(--ac));transition:width .6s ease}
+.evqbar{position:relative;display:block;height:3px;border-radius:3px;background:color-mix(in srgb,var(--bd) 70%,transparent);overflow:hidden}
+.evqbar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:linear-gradient(90deg,var(--ec),var(--ac));transition:width .6s ease}
 .evqbar i:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-100%);animation:evqshine 2.8s ease-in-out infinite}
 @keyframes evqshine{60%,100%{transform:translateX(100%)}}
-.evqx{display:flex;align-items:center;gap:7px;min-width:0;font-size:12.5px;color:var(--mu)}
-.evqx .evqi{width:20px;height:20px;border-radius:4px}
+.evqx{display:flex;align-items:center;gap:6px;min-width:0;font-size:11.5px;color:var(--mu)}
 .evqxn{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx)}
-.evqr{display:flex;align-items:center;gap:9px;min-width:0}
-.evqr .evqi{width:28px;height:28px;border-radius:6px}
-.evqrn{display:flex;flex-direction:column;min-width:0;line-height:1.25}
-.evqrn b{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.evqrn small{font-size:12px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evqr{display:flex;align-items:center;gap:7px;min-width:0;font-size:12.5px}
+.evqr .evqi{width:20px;height:20px;border-radius:4px}
+.evqr b{min-width:0;flex:1 1 auto;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.evqrt{flex:none;font-size:11.5px;color:var(--mu)}
+.evqrt [data-notr]{color:var(--tx);font-variant-numeric:tabular-nums}
 .evqpn{color:var(--ac);font-weight:600}
-.evqp.hot{border-color:color-mix(in srgb,var(--ac) 70%,var(--bd));box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 25%,transparent) inset}
-.evqp.hot .evqr.on .evqi{box-shadow:0 0 0 2px var(--ac),0 0 12px color-mix(in srgb,var(--ac) 60%,transparent);animation:evqglow 2.4s ease-in-out infinite}
-@keyframes evqglow{50%{box-shadow:0 0 0 2px var(--ac),0 0 4px transparent}}
-.evqmore{font-size:12px;color:var(--mu)}
+.evqp.hot{border-color:color-mix(in srgb,var(--ac) 70%,var(--bd))}
+.evqr.on .evqi,.evqpl.hot .evqpi{box-shadow:0 0 0 2px var(--ac),0 0 10px color-mix(in srgb,var(--ac) 55%,transparent);animation:evqglow 2.4s ease-in-out infinite}
+@keyframes evqglow{50%{box-shadow:0 0 0 2px var(--ac),0 0 3px transparent}}
 .evqe{justify-content:space-between}
-.evqcta{display:flex;align-items:center;gap:9px;color:var(--mu);font-size:14px}
-.evqstar{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:7px;border:1px dashed var(--bd);color:var(--ac);font-size:18px}
+.evqcta{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}
+.evqstar{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:5px;border:1px dashed var(--bd);color:var(--ac);font-size:14px}
 @media(hover:hover){.evqe:hover .evqcta{color:var(--ac)}.evqe:hover .evqstar{border-color:var(--ac)}}
+/* folded: one line of pills */
+.evqsum{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;animation:evqin .22s ease-out;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);padding-inline-end:18px}
+.evqsum::-webkit-scrollbar{display:none}
+.evqpl{--ec:rgb(201,160,67);flex:none;display:inline-flex;align-items:center;gap:6px;max-width:260px;padding:3px 10px 3px 3px;border:1px solid var(--bd);border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--ec) 16%,var(--card)),var(--card));color:var(--tx);font-size:12.5px;text-decoration:none;white-space:nowrap;transition:border-color .15s}
+@media(hover:hover){.evqpl:hover{border-color:color-mix(in srgb,var(--ec) 60%,var(--bd))}}
+.evqpi{display:block;flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover}
+.evqpl .evd{width:10px;height:10px;margin:0 4px}
+.evqpn2{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.evqpv{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--mu)}
+.evqpv [data-notr]{color:var(--tx);font-variant-numeric:tabular-nums}
+.evqst{color:var(--ac)}
+.evqpl.hot{border-color:color-mix(in srgb,var(--ac) 70%,var(--bd))}
 @media(max-width:900px){.evqg.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.evqg,.evqg.k4{display:flex;gap:9px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 2px;margin:0 -2px;padding:2px 2px 6px;scrollbar-width:none}.evqg::-webkit-scrollbar{display:none}.evqt{flex:0 0 76%;scroll-snap-align:start}.evqkg span{max-width:34vw;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:600px){.evqg,.evqg.k4{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -2px;padding:2px 2px 4px;scrollbar-width:none}.evqg::-webkit-scrollbar{display:none}.evqt{flex:0 0 72%;scroll-snap-align:start}.evqkg span{max-width:42vw}.evqall{display:none}.evqfold{margin-inline-start:auto}}
 @media(prefers-reduced-motion:reduce){.evq *{animation:none!important;transition:none!important}}
-html[data-theme=light] .evqi{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+html[data-theme=light] .evqi,html[data-theme=light] .evqpi{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
