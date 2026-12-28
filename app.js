@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.4.4';
+const APP_VERSION='27.4.5';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1388,14 +1388,14 @@ function evqDraw(){
   const kg=EVK=='seasonal';
   // 27.4.4 the user: "remove this (the header); show more in line with the events; the line is set by the progress; more events in the line, by time, scrollable": the running events, what to prepare now,
   // then the mini and forest events of the next 12 hours, the next start of a preparation and the next of every followed event, all in time order; the fold button ends the line
-  const IT=[],H=12*3600,seen=new Set();
+  const IT=[],H=6*3600,D=86400,seen=new Set();      // 27.4.5 the user: "don't like the scrollbar, a bit too many events": the next 6 hours, preparations and followed events within a day; the line shows only what fits (no scrolling)
   const pill=(cls,c,n,v,key)=>IT.push({key,h:'<a class="evqpl pgl '+cls+'" data-pg="events" href="#events" style="--ec:'+col(c)+'">'+img(n,c,'evqpi')+'<span class="evqpn2" data-notr>'+esc(n)+'</span><span class="evqpv">'+v+'</span></a>'});
   const when=e=>e.s<=now?'<i class="evql"></i>'+T(dur(e.e-now)):e.s-now<3600?'<span>in</span> '+T(dur(e.s-now)):T(wd(e.s));
   const ev=(e,c)=>{seen.add(e.n+'@'+e.s);const st=EVSTAR.has(e.n);pill((e.s<=now?'now':'')+(st?' fol':''),c,e.n,(st?'<span class="evqst">\u2605</span>':'')+when(e),e.s)};
   evMini(EVK,now,now+H).forEach(e=>ev(e,e.c));
   if(kg)evForest(now,now+H).forEach(e=>ev(e,FC));
-  pr.forEach(e=>pill('prep'+(e.p<=now?' hot':''),e.c,e.n,e.p<=now?'<span class="evqpn">Prepare now</span>':'<span>prep</span> '+(e.p-now<3600?'<span>in</span> '+T(dur(e.p-now)):T(wd(e.p))),e.p<=now?now:e.p));
-  L.forEach(e=>{if(!seen.has(e.n+'@'+e.s))ev(e,e.c||FC)});
+  pr.filter(e=>e.p-now<D).forEach(e=>pill('prep'+(e.p<=now?' hot':''),e.c,e.n,e.p<=now?'<span class="evqpn">Prepare now</span>':'<span>prep</span> '+(e.p-now<3600?'<span>in</span> '+T(dur(e.p-now)):T(wd(e.p))),e.p<=now?now:e.p));
+  L.filter(e=>e.s-now<D).forEach(e=>{if(!seen.has(e.n+'@'+e.s))ev(e,e.c||FC)});
   IT.sort((a,b)=>a.key-b.key);
   const fold='<button type="button" class="evqfold" data-act="evqc" aria-expanded="'+!EVQC+'" aria-controls="evqbody" title="'+(EVQC?'Show more':'Show less')+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
   const head='<div class="evqline"><div class="evqsum">'+IT.map(q=>q.h).join('')+'</div>'+fold+'</div>';
@@ -1406,12 +1406,14 @@ function evqDraw(){
     t+=L.length?link('evqs2',(L[0].c||FC),'<span class="evqk"><span>Followed events</span>'+(L.length>2?'<span class="evqkr"><span data-notr>+'+(L.length-2)+'</span> <span>more</span></span>':'')+'</span>'+L.slice(0,2).map(e=>row(e.n,e.c,e.s<=now?'<span class="evqpn">Now</span>':'<span>in</span> '+T(dur(e.s-now)),e.s<=now)).join(''))
       :'<button type="button" class="evqt evqs2 evqe" data-act="evsopen" style="--ec:'+col()+'"><span class="evqk"><span>Followed events</span></span><span class="evqcta"><span class="evqstar" aria-hidden="true">\u2606</span><span>Follow events</span></span></button>';
     body='<div class="evqg'+(kg?' k4':'')+'" id="evqbody">'+t+'</div>'}
-  x.classList.toggle('col',EVQC);x.innerHTML=head+body;
+  x.classList.toggle('col',EVQC);x.innerHTML=head+body;evqFit();
   clearTimeout(EVQT);EVQT=setTimeout(evqDraw,Math.max(1000,Math.min(30000,(nb-Date.now()/1000)*1000+400)));      // every 30 s, and at the moment an event starts or ends
 }
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evqk],[data-act=evqc]');if(!a)return;
   if(a.dataset.act=='evqc'){EVQC=!EVQC;try{localStorage.setItem('tb_evqc',EVQC?'1':'0')}catch(e){}evqDraw();const b=$('evq').querySelector('.evqfold');if(b)b.focus({preventScroll:true});return}      // 27.4.2 fold / unfold (the user: "smaller, more compact, collapsible")
   pgKSet(EVK=='seasonal'?'regular':'seasonal')});      // 27.4.3 the open progress's kingdom
+function evqFit(){const l=document.querySelector('#evq .evqsum');if(!l)return;const ps=[...l.children];ps.forEach(p=>p.hidden=false);for(let i=ps.length-1;i>0&&l.scrollWidth>l.clientWidth+1;i--)ps[i].hidden=true}      // 27.4.5 the pills that do not fit are left out (the soonest stay)
+{let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(evqFit,120)})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)evqDraw()});
 // 25.5.1 the pages of the site, in the main menu: Stacks (this page) and Events, Academy, Forest camp (being built). A page has its own address (#events, #academy, #forest-camp); on another page the calculator is hidden.
 const PAGES={events:'Events',academy:'Academy','forest-camp':'Forest camp'};
