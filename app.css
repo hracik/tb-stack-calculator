@@ -836,8 +836,14 @@ html[dir=rtl] .tsep:before,html[dir=rtl] .tsep:after{transform:scaleX(-1)}
 html[data-theme=light] .evqi,html[data-theme=light] .evqpi{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
 /* 27.4.4 no header: the line of coming events, by time, scrollable, with the fold button at its end */
 .evqline{display:flex;align-items:center;gap:6px;min-width:0}
-.evqline .evqsum{flex:1 1 auto;min-width:0;animation:none;overflow:hidden;-webkit-mask-image:none;mask-image:none;padding-inline-end:0}      /* 27.4.5 no scrolling: only what fits */
-.evqsum>[hidden]{display:none}
+.evqline .evqsum{flex:1 1 auto;min-width:0;animation:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;-webkit-mask-image:none;mask-image:none;padding-inline-end:0;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior-x:contain}      /* 27.4.6 scrolls by a drag or a swipe, no scrollbar */
+.evqline .evqsum::-webkit-scrollbar{display:none;width:0;height:0}
+.evqline .evqsum.dg{cursor:grabbing}
+.evqline .evqsum a,.evqline .evqsum img{-webkit-user-drag:none;user-drag:none}
+.evqline .evqsum.fr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.evqline .evqsum.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+.evqline .evqsum.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+html[dir=rtl] .evqline .evqsum.fr:not(.fl){-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(270deg,#000 calc(100% - 28px),transparent)}
 .evq:not(.col) .evqline{margin:0 0 8px}
 .evqpl.fol{border-color:color-mix(in srgb,var(--ac) 45%,var(--bd))}
 .evqpl.now{border-color:color-mix(in srgb,var(--ec) 60%,var(--bd))}

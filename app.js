@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.4.5';
+const APP_VERSION='27.4.6';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1406,13 +1406,15 @@ function evqDraw(){
     t+=L.length?link('evqs2',(L[0].c||FC),'<span class="evqk"><span>Followed events</span>'+(L.length>2?'<span class="evqkr"><span data-notr>+'+(L.length-2)+'</span> <span>more</span></span>':'')+'</span>'+L.slice(0,2).map(e=>row(e.n,e.c,e.s<=now?'<span class="evqpn">Now</span>':'<span>in</span> '+T(dur(e.s-now)),e.s<=now)).join(''))
       :'<button type="button" class="evqt evqs2 evqe" data-act="evsopen" style="--ec:'+col()+'"><span class="evqk"><span>Followed events</span></span><span class="evqcta"><span class="evqstar" aria-hidden="true">\u2606</span><span>Follow events</span></span></button>';
     body='<div class="evqg'+(kg?' k4':'')+'" id="evqbody">'+t+'</div>'}
-  x.classList.toggle('col',EVQC);x.innerHTML=head+body;evqFit();
+  const sl=(x.querySelector('.evqsum')||{}).scrollLeft||0;x.classList.toggle('col',EVQC);x.innerHTML=head+body;{const l=x.querySelector('.evqsum');if(l)l.scrollLeft=sl}evqFit();
   clearTimeout(EVQT);EVQT=setTimeout(evqDraw,Math.max(1000,Math.min(30000,(nb-Date.now()/1000)*1000+400)));      // every 30 s, and at the moment an event starts or ends
 }
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evqk],[data-act=evqc]');if(!a)return;
   if(a.dataset.act=='evqc'){EVQC=!EVQC;try{localStorage.setItem('tb_evqc',EVQC?'1':'0')}catch(e){}evqDraw();const b=$('evq').querySelector('.evqfold');if(b)b.focus({preventScroll:true});return}      // 27.4.2 fold / unfold (the user: "smaller, more compact, collapsible")
   pgKSet(EVK=='seasonal'?'regular':'seasonal')});      // 27.4.3 the open progress's kingdom
-function evqFit(){const l=document.querySelector('#evq .evqsum');if(!l)return;const ps=[...l.children];ps.forEach(p=>p.hidden=false);for(let i=ps.length-1;i>0&&l.scrollWidth>l.clientWidth+1;i--)ps[i].hidden=true}      // 27.4.5 the pills that do not fit are left out (the soonest stay)
+function evqFit(){const l=document.querySelector('#evq .evqsum');if(!l)return;const m=l.scrollWidth-l.clientWidth,x=Math.abs(l.scrollLeft);l.classList.toggle('fl',x>2);l.classList.toggle('fr',m-x>2)}      // 27.4.6 the user: "it can scroll, but by dragging the line, not by a scrollbar": no scrollbar; a mouse drag (or a swipe) scrolls it; the edge with more pills fades
+document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('evqsum'))evqFit()},true);
+document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.target.closest('.evqsum'))e.preventDefault()});
 {let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(evqFit,120)})}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)evqDraw()});
 // 25.5.1 the pages of the site, in the main menu: Stacks (this page) and Events, Academy, Forest camp (being built). A page has its own address (#events, #academy, #forest-camp); on another page the calculator is hidden.
@@ -3103,7 +3105,7 @@ function runKill(){                                      // Killshot: the rule d
 }
 // a group with more than 4 cards scrolls sideways: a mouse drag scrolls it (touch and the wheel scroll it natively); a drag is not a click, so it never turns a troop on or off
 (function(){let d=null,moved=false;
-  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const g=e.target.closest&&!e.target.closest('input')&&e.target.closest('.gs.ov,#tabs');if(!g)return;if(g.id=='tabs'&&e.target.closest('.tab[data-t]'))return;d={g,x:e.clientX,l:g.scrollLeft};moved=false});      // 27.0.5 a mouse drag on a tab moves the tab (below); on the free space of the row it scrolls
+  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;const g=e.target.closest&&!e.target.closest('input')&&e.target.closest('.gs.ov,#tabs,.evqsum');if(!g)return;if(g.id=='tabs'&&e.target.closest('.tab[data-t]'))return;d={g,x:e.clientX,l:g.scrollLeft};moved=false});      // 27.0.5 a mouse drag on a tab moves the tab (below); on the free space of the row it scrolls
   document.addEventListener('pointermove',e=>{if(!d||window.RORD)return;const dx=e.clientX-d.x;if(!moved&&Math.abs(dx)>5){moved=true;d.g.classList.add('dg')}if(moved)d.g.scrollLeft=d.l-dx});
   const end=()=>{if(d){d.g.classList.remove('dg');d=null;setTimeout(()=>{moved=false},0)}};
   document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
