@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.4.0';
+const APP_VERSION='27.4.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1353,7 +1353,7 @@ function evDraw(){      // the Events page (in #pgx)
     +(EVK=='seasonal'?'<h3 class="evh3">Forest events</h3><div class="evl">'+(fl.length?fl.map(e=>row(e)).join(''):'<div class="mu">Not known for this day yet.</div>')+'</div>':'')
     +'<div class="mu evft">Times in your time zone (\u2066'+tzs+'\u2069).</div>';
   clearTimeout(EVT);EVT=setTimeout(()=>{if(document.documentElement.dataset.pg=='events')evDraw()},30000);      // the countdowns
-}
+  evqDraw()}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evk],[data-act=evd],[data-act=evs],[data-act=evsopen]');if(!a)return;
   if(a.dataset.act=='evsopen'){MFOCUS=a;EVSM=true;drawEP();return}
   if(a.dataset.act=='evs'){const n=a.dataset.n,on=!EVSTAR.has(n);if(on)EVSTAR.add(n);else EVSTAR.delete(n);try{localStorage.setItem('tb_evstar',JSON.stringify([...EVSTAR]))}catch(e){}
@@ -1362,6 +1362,35 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
   if(a.dataset.act=='evk'){EVK=a.dataset.k;try{localStorage.setItem('tb_evk',EVK)}catch(e){}}
   else{const d=+a.dataset.d;if(!d)EVD=null;else{const c=EVD==null?new Date(new Date().setHours(0,0,0,0)):new Date(EVD);EVD=new Date(c.getFullYear(),c.getMonth(),c.getDate()+d).getTime()}}
   evDraw()});
+// 27.4.1 the event strip on every page (the user: "show current events, the event to prepare and the followed events on all pages, a quick summary, a nice design"): under the main menu, for the kingdom chosen on the Events page.
+// Tiles: the mini event now (a bar fills as it runs; the next one under it), on Seasonal the forest event (now or next), the two events to prepare 20 h ahead, the followed events (the soonest 3). A tile opens the Events page; the chip switches the kingdom.
+let EVQT=null;
+function evqDraw(){
+  const x=$('evq');if(!x)return;const now=Date.now()/1000,lg=document.documentElement.lang||undefined;
+  const hm=t=>new Date(t*1000).toLocaleTimeString(lg,{hour:'2-digit',minute:'2-digit',hour12:false}),wd=t=>{const d=new Date(t*1000),td=new Date();return (d.toDateString()==td.toDateString()?'':d.toLocaleDateString(lg,{weekday:'short'})+' ')+hm(t)};
+  const dur=s=>{s=Math.max(0,Math.round(s/60));const d=Math.floor(s/1440),h=Math.floor(s%1440/60),m=s%60;return (d?d+'d ':'')+(d||h?h+'h ':'')+(d?'':m+'m')};
+  const img=(n,c)=>evImg(n,c,'evqi'),T=v=>'<span data-notr>'+v+'</span>',FC='90,150,70',col=c=>'rgb('+(c||FC)+')';
+  const bar=e=>'<span class="evqbar" aria-hidden="true"><i style="width:'+Math.min(100,Math.max(0,(now-e.s)/(e.e-e.s)*100)).toFixed(1)+'%"></i></span>';
+  const link=(cls,c,inner)=>'<a class="evqt pgl '+cls+'" data-pg="events" href="#events" style="--ec:'+col(c)+'">'+inner+'</a>';
+  const cur=evMini(EVK,now,now+1)[0],nx=evMini(EVK,cur.e,cur.e+1)[0];let t='',nb=cur.e;
+  t+=link('evqn',cur.c,'<span class="evqk"><i class="evql"></i>Now</span><span class="evqm">'+img(cur.n,cur.c)+'<b data-notr>'+esc(cur.n)+'</b></span><span class="evqs"><span>ends in</span> <b data-notr>'+dur(cur.e-now)+'</b></span>'+bar(cur)
+    +'<span class="evqx"><span>Next</span> '+img(nx.n,nx.c)+'<span class="evqxn" data-notr>'+esc(nx.n)+'</span>'+T(hm(nx.s))+'</span>');
+  if(EVK=='seasonal'){const f=evForest(now,now+4*86400)[0];
+    if(f){const on=f.s<=now;nb=Math.min(nb,on?f.e:f.s);t+=link('evqf'+(on?' on':''),FC,'<span class="evqk">'+(on?'<i class="evql"></i>':'')+'<span>Forest event</span></span><span class="evqm">'+img(f.n)+'<b data-notr>'+esc(f.n)+'</b></span><span class="evqs">'+(on?'<span>ends in</span> <b data-notr>'+dur(f.e-now)+'</b>':'<span>starts in</span> <b data-notr>'+dur(f.s-now)+'</b>')+'</span>'+(on?bar(f):'<span class="evqx">'+T(wd(f.s))+'</span>'))}
+    else t+=link('evqf',FC,'<span class="evqk"><span>Forest event</span></span><span class="evqs evqna">Not known yet.</span>')}
+  {const ms=evMini(EVK,now,now+40*86400),pr=EVPREP.map(n=>{const e=ms.find(q=>q.n==n&&q.s>now);return e?{...e,p:e.s-EVPREPS}:null}).filter(Boolean).sort((a,b)=>a.s-b.s),hot=pr.some(e=>e.p<=now);
+    pr.forEach(e=>{nb=Math.min(nb,e.p>now?e.p:e.s)});
+    t+=link('evqp'+(hot?' hot':''),(pr[0]||{}).c,'<span class="evqk"><span>Prepare 20 h ahead</span></span>'+pr.map(e=>'<span class="evqr'+(e.p<=now?' on':'')+'">'+img(e.n,e.c)+'<span class="evqrn"><b data-notr>'+esc(e.n)+'</b><small>'+(e.p<=now?'<span class="evqpn">Prepare now</span> · <span>starts in</span> '+T(dur(e.s-now)):'<span>Start preparing in</span> '+T(dur(e.p-now)))+'</small></span></span>').join(''))}
+  {const fn=EVK=='seasonal'?EVFN:[],L=[...EVSTAR].map(n=>EVFN.includes(n)?(fn.includes(n)?evForest(now,now+70*86400).find(e=>e.n==n):null):evMini(EVK,now,now+40*86400).find(e=>e.n==n)).filter(Boolean).sort((a,b)=>a.s-b.s);
+    L.forEach(e=>{nb=Math.min(nb,e.s>now?e.s:e.e)});
+    if(L.length)t+=link('evqs2',(L[0].c||FC),'<span class="evqk"><span>Followed events</span></span>'+L.slice(0,3).map(e=>{const on=e.s<=now;return '<span class="evqr'+(on?' on':'')+'">'+img(e.n,e.c)+'<span class="evqrn"><b data-notr>'+esc(e.n)+'</b><small>'+(on?'<span class="evqpn">Now</span> · <span>ends in</span> '+T(dur(e.e-now)):'<span>starts in</span> '+T(dur(e.s-now))+' · '+T(wd(e.s)))+'</small></span></span>'}).join('')+(L.length>3?'<span class="evqmore"><span data-notr>+'+(L.length-3)+'</span> <span>more</span></span>':''));
+    else t+='<button type="button" class="evqt evqs2 evqe" data-act="evsopen" style="--ec:'+col()+'"><span class="evqk"><span>Followed events</span></span><span class="evqcta"><span class="evqstar" aria-hidden="true">\u2606</span><span>Follow events</span></span></button>'}
+  const kg=EVK=='seasonal';
+  x.innerHTML='<div class="evqh"><span class="evqlive" aria-hidden="true"></span><span class="evqtt">Events</span><button type="button" class="evqkg" data-act="evqk" aria-label="'+(kg?'Seasonal kingdom':'Regular kingdom')+'"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 4 4"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1-4-4"/></svg><span>'+(kg?'Seasonal kingdom':'Regular kingdom')+'</span></button><a class="evqall pgl" data-pg="events" href="#events"><span>All events</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></div><div class="evqg'+(kg?' k4':'')+'">'+t+'</div>';
+  clearTimeout(EVQT);EVQT=setTimeout(evqDraw,Math.max(1000,Math.min(30000,(nb-Date.now()/1000)*1000+400)));      // every 30 s, and at the moment an event starts or ends
+}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evqk]');if(!a)return;EVK=EVK=='seasonal'?'regular':'seasonal';try{localStorage.setItem('tb_evk',EVK)}catch(e){}evDraw()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)evqDraw()});
 // 25.5.1 the pages of the site, in the main menu: Stacks (this page) and Events, Academy, Forest camp (being built). A page has its own address (#events, #academy, #forest-camp); on another page the calculator is hidden.
 const PAGES={events:'Events',academy:'Academy','forest-camp':'Forest camp'};
 function pgApply(){
@@ -4417,6 +4446,7 @@ load(tabs[active].data);
 ready=true;
 drawTabs();
 refresh();
+evqDraw();      // 27.4.1 the event strip
 {const chk=w=>{if(!ready||IMP||!tabs||!tabs[active]||tabs[active].data!==FORMD)return;const js=JSON.stringify(snap());if(js===FORMS)return;
    try{const a=JSON.parse(localStorage.getItem('sc_tabguard')||'[]');a.push({t:Date.now(),from:'(the browser)',to:tabs[active].name,st:'the browser put back old box values ('+w+'): the tab was loaded again'});localStorage.setItem('sc_tabguard',JSON.stringify(a.slice(-10)))}catch(e){}
    load(tabs[active].data);drawTabs();refresh()};
