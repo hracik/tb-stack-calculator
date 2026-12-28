@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.4.11';
+const APP_VERSION='27.4.13';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1430,7 +1430,7 @@ const PAGES={events:'Events',academy:'Academy','forest-camp':'Forest camp'};
 function pgApply(){
   const k=location.hash.slice(1),on=PAGES[k]?k:'',r=document.documentElement;if(on)r.dataset.pg=on;else delete r.dataset.pg;
   document.querySelectorAll('.pgl').forEach(a=>{if((a.dataset.pg||'')===on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  {const t=$('ptl'),m=document.querySelector('.pgl[data-pg="'+on+'"] svg');if(t)t.innerHTML='<span class="ptli">'+(m?m.outerHTML:'')+'</span><span class="ptln">'+esc(on?PAGES[on]:'Stacks')+'</span><i class="ptlr" aria-hidden="true"></i>'}      // 27.4.10 the page title (the menu's picture of the page); 27.4.11 in a seal, with a gold rule
+  {const t=$('ptl'),m=document.querySelector('.pgl[data-pg="'+on+'"] svg');if(t)t.innerHTML='<span class="ptli">'+(m?m.outerHTML:'')+'</span><span class="ptln">'+(on?esc(PAGES[on]):'<span data-notr>Krappy</span> <span>Stacks</span>')+'</span><i class="ptlr" aria-hidden="true"></i>'}      // 27.4.10 the page title (the menu's picture of the page); 27.4.11 in a seal, with a gold rule; 27.4.13 the calculator's title is Krappy Stacks (the user; Krappy is not translated)
   const x=$('pgx');if(x){x.hidden=!on;if(on=='events')evDraw();else x.innerHTML=on?'<p class="mu">This page is being built.</p>':''}
 }
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.pgl');if(!a)return;e.preventDefault();const k=a.dataset.pg||'';
