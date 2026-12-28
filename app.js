@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.4.8';
+const APP_VERSION='27.4.9';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1353,7 +1353,7 @@ function evDraw(){      // the Events page (in #pgx)
   const dl=d0.toLocaleDateString(lg,{weekday:'short',day:'numeric',month:'short',year:'numeric'}),today=EVD==null||new Date(EVD).toDateString()==new Date().toDateString();
   const ml=evMini(EVK,a,b),fl=EVK=='seasonal'?evForest(a,b):[];
   const tz=-new Date().getTimezoneOffset(),tzs='UTC'+(tz<0?'\u2212':'+')+String(Math.floor(Math.abs(tz)/60)).padStart(2,'0')+':'+String(Math.abs(tz)%60).padStart(2,'0');
-  x.innerHTML='<h2>Events</h2><div class="atk evk" data-v="'+EVK+'"><button type="button" class="ab'+(EVK=='regular'?' on':'')+'" data-act="evk" data-k="regular" aria-pressed="'+(EVK=='regular')+'">Regular kingdom</button><button type="button" class="ab'+(EVK=='seasonal'?' on':'')+'" data-act="evk" data-k="seasonal" aria-pressed="'+(EVK=='seasonal')+'">Seasonal kingdom</button></div>'
+  x.innerHTML='<h2>Events</h2>'      // 27.4.9 the user: "remove this (the kingdom switch), let the progress decide what to show"
     +'<div class="evtop">'+top+'</div>'
     +'<div class="evnav"><button type="button" class="tl evar" data-act="evd" data-d="-1" aria-label="Previous day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><b class="evdl" data-notr>'+esc(dl)+'</b><button type="button" class="tl evar" data-act="evd" data-d="1" aria-label="Next day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>'+(today?'':'<button type="button" class="tl evtd" data-act="evd" data-d="0">Today</button>')+'</div>'
     +'<h3 class="evh3">Mini events</h3><div class="evl">'+ml.map(e=>row(e)).join('')+'</div>'
@@ -1361,13 +1361,12 @@ function evDraw(){      // the Events page (in #pgx)
     +'<div class="mu evft">Times in your time zone (\u2066'+tzs+'\u2069).</div>';
   clearTimeout(EVT);EVT=setTimeout(()=>{if(document.documentElement.dataset.pg=='events')evDraw()},30000);      // the countdowns
   evqDraw()}
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evk],[data-act=evd],[data-act=evs],[data-act=evsopen]');if(!a)return;
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evd],[data-act=evs],[data-act=evsopen]');if(!a)return;
   if(a.dataset.act=='evsopen'){MFOCUS=a;EVSM=true;drawEP();return}
   if(a.dataset.act=='evs'){const n=a.dataset.n,on=!EVSTAR.has(n);if(on)EVSTAR.add(n);else EVSTAR.delete(n);try{localStorage.setItem('tb_evstar',JSON.stringify([...EVSTAR]))}catch(e){}
     if(a.closest('#epp')){a.classList.toggle('on',on);a.setAttribute('aria-pressed',on);const st=a.querySelector('.evst');if(st)st.textContent=on?'\u2605':'\u2606'}      // in the window: only the item changes (the list keeps its place)
     evDraw();return}
-  if(a.dataset.act=='evk'){pgKSet(a.dataset.k);return}      // 27.4.3 the open progress's kingdom
-  else{const d=+a.dataset.d;if(!d)EVD=null;else{const c=EVD==null?new Date(new Date().setHours(0,0,0,0)):new Date(EVD);EVD=new Date(c.getFullYear(),c.getMonth(),c.getDate()+d).getTime()}}
+  {const d=+a.dataset.d;if(!d)EVD=null;else{const c=EVD==null?new Date(new Date().setHours(0,0,0,0)):new Date(EVD);EVD=new Date(c.getFullYear(),c.getMonth(),c.getDate()+d).getTime()}}
   evDraw()});
 // 27.4.1 the event strip on every page (the user: "show current events, the event to prepare and the followed events on all pages, a quick summary, a nice design"): under the main menu, for the kingdom chosen on the Events page.
 // Tiles: the mini event now (a bar fills as it runs; the next one under it), on Seasonal the forest event (now or next), the two events to prepare 20 h ahead, the followed events (the soonest 3). A tile opens the Events page; the chip switches the kingdom.
@@ -1392,8 +1391,8 @@ function evqDraw(){
   const pill=(cls,c,n,v,key)=>IT.push({key,h:'<a class="evqpl pgl '+cls+'" data-pg="events" href="#events" style="--ec:'+col(c)+'">'+img(n,c,'evqpi')+'<span class="evqpn2" data-notr>'+esc(n)+'</span><span class="evqpv">'+v+'</span></a>'});
   const when=e=>e.s<=now?'<i class="evql"></i>'+T(dur(e.e-now)):e.s-now<3600?'<span>in</span> '+T(dur(e.s-now)):T(wd(e.s));
   const ev=(e,c)=>{seen.add(e.n+'@'+e.s);const st=EVSTAR.has(e.n);pill((e.s<=now?'now':'')+(st?' fol':''),c,e.n,(st?'<span class="evqst">\u2605</span>':'')+when(e),e.s)};
-  evMini(EVK,now,now+H).forEach(e=>ev(e,e.c));
-  if(kg)evForest(now,now+H).forEach(e=>ev(e,FC));
+  evMini(EVK,now,now+H).filter(e=>e.s<=now||EVSTAR.has(e.n)).forEach(e=>ev(e,e.c));      // 27.4.9 the user: "when I unfollow an event it still stays on the line": a coming event is on the line only if followed
+  if(kg)evForest(now,now+H).filter(e=>e.s<=now||EVSTAR.has(e.n)).forEach(e=>ev(e,FC));
   pr.filter(e=>e.p-now<D).forEach(e=>pill('prep'+(e.p<=now?' hot':''),e.c,e.n,e.p<=now?'<span class="evqpn">Prepare now</span>':'<span>prep</span> '+(e.p-now<3600?'<span>in</span> '+T(dur(e.p-now)):T(wd(e.p))),e.p<=now?now:e.p));
   L.filter(e=>e.s-now<D).forEach(e=>{if(!seen.has(e.n+'@'+e.s))ev(e,e.c||FC)});
   IT.sort((a,b)=>a.key-b.key);
@@ -1409,9 +1408,8 @@ function evqDraw(){
   const sl=(x.querySelector('.evqsum')||{}).scrollLeft||0;x.classList.toggle('col',EVQC);x.innerHTML=head+body;{const l=x.querySelector('.evqsum');if(l)l.scrollLeft=sl}evqFit();
   clearTimeout(EVQT);EVQT=setTimeout(evqDraw,Math.max(1000,Math.min(30000,(nb-Date.now()/1000)*1000+400)));      // every 30 s, and at the moment an event starts or ends
 }
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evqk],[data-act=evqc]');if(!a)return;
-  if(a.dataset.act=='evqc'){EVQC=!EVQC;try{localStorage.setItem('tb_evqc',EVQC?'1':'0')}catch(e){}evqDraw();const b=$('evq').querySelector('.evqfold');if(b)b.focus({preventScroll:true});return}      // 27.4.2 fold / unfold (the user: "smaller, more compact, collapsible")
-  pgKSet(EVK=='seasonal'?'regular':'seasonal')});      // 27.4.3 the open progress's kingdom
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evqc]');if(!a)return;
+  EVQC=!EVQC;try{localStorage.setItem('tb_evqc',EVQC?'1':'0')}catch(e){}evqDraw();const b=$('evq').querySelector('.evqfold');if(b)b.focus({preventScroll:true})});      // 27.4.2 fold / unfold (the user: "smaller, more compact, collapsible")
 function evqFit(){const l=document.querySelector('#evq .evqsum');if(!l)return;const m=l.scrollWidth-l.clientWidth,x=Math.abs(l.scrollLeft);l.classList.toggle('fl',x>2);l.classList.toggle('fr',m-x>2)}      // 27.4.6 the user: "it can scroll, but by dragging the line, not by a scrollbar": no scrollbar; a mouse drag (or a swipe) scrolls it; the edge with more pills fades
 document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('evqsum'))evqFit()},true);
 document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.target.closest('.evqsum'))e.preventDefault()});
