@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.5.0';
+const APP_VERSION='27.5.1';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1379,6 +1379,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
   evDraw()});
 // 27.4.1 the event strip on every page (the user: "show current events, the event to prepare and the followed events on all pages, a quick summary, a nice design"): under the main menu, for the kingdom chosen on the Events page.
 // Tiles: the mini event now (a bar fills as it runs; the next one under it), on Seasonal the forest event (now or next), the two events to prepare 20 h ahead, the followed events (the soonest 3). A tile opens the Events page; the chip switches the kingdom.
+let EVQIN=false;      // 27.5.1 the tiles slide in only when the user opens them (the user: on Events the open strip had an effect when drawn again, on Stacks none; none is right)
 let EVQT=null,EVQC=(()=>{try{return localStorage.getItem('tb_evqc')==='1'}catch(e){return false}})();      // 27.4.2 EVQC: the strip is folded to one line (this browser)
 function evqDraw(){
   const x=$('evq');if(!x)return;const now=Date.now()/1000,lg=document.documentElement.lang||undefined;
@@ -1413,12 +1414,12 @@ function evqDraw(){
     t+=link('evqp'+(hot?' hot':''),(pr[0]||{}).c,'<span class="evqk"><span>Prepare 20 h ahead</span></span>'+pr.map(e=>row(e.n,e.c,e.p<=now?'<span class="evqpn">Prepare now</span>':'<span>in</span> '+T(dur(e.p-now)),e.p<=now)).join(''));
     t+=L.length?link('evqs2',(L[0].c||FC),'<span class="evqk"><span>Followed events</span>'+(L.length>2?'<span class="evqkr"><span data-notr>+'+(L.length-2)+'</span> <span>more</span></span>':'')+'</span>'+L.slice(0,2).map(e=>row(e.n,e.c,e.s<=now?'<span class="evqpn">Now</span>':'<span>in</span> '+T(dur(e.s-now)),e.s<=now)).join(''))
       :'<button type="button" class="evqt evqs2 evqe" data-act="evsopen" style="--ec:'+col()+'"><span class="evqk"><span>Followed events</span></span><span class="evqcta"><span class="evqstar" aria-hidden="true">\u2606</span><span>Follow events</span></span></button>';
-    body='<div class="evqg'+(kg?' k4':'')+'" id="evqbody">'+t+'</div>'}
+    body='<div class="evqg'+(kg?' k4':'')+(EVQIN?' in':'')+'" id="evqbody">'+t+'</div>'}
   const sl=(x.querySelector('.evqsum')||{}).scrollLeft||0;x.classList.toggle('col',EVQC);x.innerHTML=head+body;{const l=x.querySelector('.evqsum');if(l)l.scrollLeft=sl}evqFit();
   clearTimeout(EVQT);EVQT=setTimeout(evqDraw,Math.max(1000,Math.min(30000,(nb-Date.now()/1000)*1000+400)));      // every 30 s, and at the moment an event starts or ends
 }
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-act=evqc]');if(!a)return;
-  EVQC=!EVQC;try{localStorage.setItem('tb_evqc',EVQC?'1':'0')}catch(e){}evqDraw();const b=$('evq').querySelector('.evqfold');if(b)b.focus({preventScroll:true})});      // 27.4.2 fold / unfold (the user: "smaller, more compact, collapsible")
+  EVQC=!EVQC;try{localStorage.setItem('tb_evqc',EVQC?'1':'0')}catch(e){}EVQIN=!EVQC;evqDraw();EVQIN=false;const b=$('evq').querySelector('.evqfold');if(b)b.focus({preventScroll:true})});      // 27.4.2 fold / unfold (the user: "smaller, more compact, collapsible")
 function evqFit(){const l=document.querySelector('#evq .evqsum');if(!l)return;const m=l.scrollWidth-l.clientWidth,x=Math.abs(l.scrollLeft);l.classList.toggle('fl',x>2);l.classList.toggle('fr',m-x>2)}      // 27.4.6 the user: "it can scroll, but by dragging the line, not by a scrollbar": no scrollbar; a mouse drag (or a swipe) scrolls it; the edge with more pills fades
 document.addEventListener('scroll',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('evqsum'))evqFit()},true);
 document.addEventListener('dragstart',e=>{if(e.target&&e.target.closest&&e.target.closest('.evqsum'))e.preventDefault()});

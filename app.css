@@ -829,7 +829,7 @@ html[dir=rtl] .tsep:before,html[dir=rtl] .tsep:after{transform:scaleX(-1)}
 @media(hover:hover){.evqkg:hover,.evqall:hover,.evqfold:hover{color:var(--ac);border-color:var(--ac)}}
 .evqfold:focus-visible,.evqkg:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 /* the tiles */
-.evqg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;animation:evqin .22s ease-out}
+.evqg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.evqg.in{animation:evqin .22s ease-out}
 .evqg.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @keyframes evqin{from{opacity:0;transform:translateY(-4px)}}
 .evqt{--ec:rgb(201,160,67);position:relative;display:flex;flex-direction:column;gap:5px;min-width:0;padding:8px 10px 9px;border:1px solid var(--bd);border-radius:10px;background:linear-gradient(155deg,color-mix(in srgb,var(--ec) 14%,var(--card)) 0%,var(--card) 60%);color:var(--tx);font:inherit;text-align:start;text-decoration:none;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:border-color .2s,box-shadow .2s}
@@ -867,7 +867,7 @@ html[dir=rtl] .tsep:before,html[dir=rtl] .tsep:after{transform:scaleX(-1)}
 .evqstar{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:5px;border:1px dashed var(--bd);color:var(--ac);font-size:14px}
 @media(hover:hover){.evqe:hover .evqcta{color:var(--ac)}.evqe:hover .evqstar{border-color:var(--ac)}}
 /* folded: one line of pills */
-.evqsum{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;animation:evqin .22s ease-out;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);padding-inline-end:18px}
+.evqsum{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);padding-inline-end:18px}
 .evqsum::-webkit-scrollbar{display:none}
 .evqpl{--ec:rgb(201,160,67);flex:none;display:inline-flex;align-items:center;gap:6px;max-width:260px;padding:3px 10px 3px 3px;border:1px solid var(--bd);border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--ec) 16%,var(--card)),var(--card));color:var(--tx);font-size:12.5px;text-decoration:none;white-space:nowrap;transition:border-color .15s}
 @media(hover:hover){.evqpl:hover{border-color:color-mix(in srgb,var(--ec) 60%,var(--bd))}}
