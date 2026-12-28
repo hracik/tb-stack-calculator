@@ -620,8 +620,12 @@ html[data-theme=light]{--bub:#fff3d6;--bg:#f4eddb;--card:#fffaf0;--tx:#2a2012;--
 .rlv .rlp{display:flex;flex-wrap:nowrap;gap:6px}
 .rlv .rlp .rlr{white-space:nowrap}
 a.nvb{text-decoration:none}
-html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):not(#pgbar):not(.ft){display:none !important}      /* 27.4.8 the progress box (with the events) on every page */
-html[data-pg] #pgbar{margin-bottom:14px}
+html[data-pg] main>:not(.imp):not(.hd):not(.menu):not(.mdv):not(.amo):not(#pgx):not(#pgbar):not(.ptl):not(.ft){display:none !important}      /* 27.4.8 the progress box (with the events) on every page; 27.4.10 the page title */
+/* 27.4.10 the page title under the progress box (the user: "a title Stacks here, and the same style for the Events page: the title, then the content") */
+.ptl{display:flex;align-items:center;gap:10px;margin:24px 2px 0;padding:0;border:0;font-size:22px;line-height:1.15;letter-spacing:.08em;color:var(--ac)}
+.ptl svg{flex:none;width:21px;height:21px;opacity:.85}
+@media(max-width:600px){.ptl{margin-top:20px;font-size:19px}.ptl svg{width:18px;height:18px}}
+.card.pgx{background:none;border:0;border-radius:0;padding:0;margin:14px 0 0}
 .pgx h2{margin-bottom:10px}
 .evtop{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:0 0 16px}
 .evb{padding:10px 12px;border:1px solid var(--bd);border-radius:10px;display:flex;flex-direction:column;gap:4px}
