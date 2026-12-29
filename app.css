@@ -901,3 +901,14 @@ html[dir=rtl] .evqline .evqsum.fr:not(.fl){-webkit-mask-image:linear-gradient(27
 .pgbar .evq.col{padding-bottom:9px}
 .pgbar .evqt{background:linear-gradient(155deg,color-mix(in srgb,var(--ec) 14%,var(--bg)) 0%,color-mix(in srgb,var(--bg) 70%,var(--card)) 60%)}
 .pgbar .evqpl{background:linear-gradient(90deg,color-mix(in srgb,var(--ec) 16%,var(--bg)),color-mix(in srgb,var(--bg) 70%,var(--card)))}
+
+/* 27.7.2 the Renegades level chooser: Recommended (the most gold per hit) and Beatable side by side; the gold per hit of every level; why the recommended one */
+.rlv .rlt>.rltg{position:absolute;top:0;inset-inline-end:0;display:flex;gap:4px}
+.rlv .rlp{flex-wrap:wrap}
+.rlv .rlg{color:var(--tx)}
+.rlv .rlg>span:first-child{color:var(--mu)}
+.rlpf{display:flex;flex-direction:column;gap:3px;margin:10px 2px 0;padding:9px 11px;border:1px solid color-mix(in srgb,var(--ac) 45%,var(--bd));border-radius:10px;background:color-mix(in srgb,var(--ac) 7%,transparent);font-size:14px}
+.rlpf>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.rlpf .rlr{flex:none;padding:2px 8px;border:1px solid var(--ac);border-radius:6px;font-size:12px;color:var(--ac)}
+.rlpf b{color:var(--ac)}
+.rlpf small{color:var(--mu);font-size:12.5px}
