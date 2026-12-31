@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.7.3';
+const APP_VERSION='27.7.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -998,9 +998,9 @@ function importText(txt){
   {const LP=['cp','cpd','lava','arena','pvpmax','ren'];d.lp=LP.includes(r.lp)?r.lp:d.atk=='players'&&LP.includes(d.mode)?d.mode:'cp'}      // 26.11.1 no le / lp: the view's own mode
   let nm=typeof r.name=='string'&&r.name.trim()?r.name.trim().slice(0,24):'Imported';const base=nm;let k=2;
   while(tabs.some(t=>t.name===nm))nm=base.slice(0,20)+' '+k++;
-  save();let pgu=false;{const p=pgGet(pgCur());if(p){if(!PGF.every(f=>d.vals[f]===p.v[f])){pgSet(p.id,{v:{...p.v,...Object.fromEntries(PGF.map(f=>[f,d.vals[f]]))}});pgu=true}if(p.id!=='p0')d.pg=p.id}}      // 27.7.3 the user: "importing creates a new progress, which I do not like: assign the values and the new tab to the progress it is imported in": the tab joins the open progress, which takes its four values (was 26.21.3: other values gave a new progress of its own)
+  save();{const p=pgGet(pgCur());if(p){if(!PGF.every(f=>d.vals[f]===p.v[f]))pgSet(p.id,{v:{...p.v,...Object.fromEntries(PGF.map(f=>[f,d.vals[f]]))}});if(p.id!=='p0')d.pg=p.id}}      // 27.7.3 the user: "importing creates a new progress, which I do not like: assign the values and the new tab to the progress it is imported in": the tab joins the open progress, which takes its four values (was 26.21.3: other values gave a new progress of its own)
   tabs.push({id:tid(),name:nm,data:d,dv:DEVK});active=tabs.length-1;delPending=false;load(d);drawTabs();refresh();
-  return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”.'+(pgu?' Progress settings taken from it.':'')};
+  return{ok:true,msg:'Read '+n+(n==1?' box':' boxes')+' - opened as the new tab “'+nm+'”.'};      // 27.7.4 no note about the progress settings (the user)
 }
 function xRead(){
   const t=$('xt'),r=importText(t.value);
