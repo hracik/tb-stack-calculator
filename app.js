@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.8.2';
+const APP_VERSION='27.8.3';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1493,7 +1493,7 @@ const mBack=fb=>{const o=MFOCUS;MFOCUS=null;const t=o&&o!==document.body&&docume
 // gold per hit = the level's average silver (1M silver = 1K gold, the user) - the average revive gold (over the bonus sets: one level for all sets, the user). Recommended = the complete level beaten by every set with the most gold per hit; Beatable = the old Recommended (the highest complete level our lowest damage beats).
 // Worked out when the window opens, one level at a time (about 0.2 s each on a PC), and kept until a setting changes.
 // 27.8.1 the score of one city of each level (the user's screenshots of the event's level window, 31 Dec 2026: "You can find"); 39 - 45 and 19 not given yet
-const RENSC={20:908e3,21:1.5e6,22:2.52e6,23:4.22e6,24:7.02e6,25:11.7e6,26:18.3e6,27:28.5e6,28:44.4e6,29:69.2e6,30:108e6,31:150e6,32:209e6,33:290e6,34:402e6,35:560e6,36:807e6,37:1.16e9,38:1.68e9};
+const RENSC={20:908e3,21:1.5e6,22:2.52e6,23:4.22e6,24:7.02e6,25:11.7e6,26:18.3e6,27:28.5e6,28:44.4e6,29:69.2e6,30:108e6,31:150e6,32:209e6,33:290e6,34:402e6,35:560e6,36:807e6,37:1.16e9,38:1.68e9,39:2.42e9,40:3.36e9,41:4.92e9,42:6.77e9,43:8.99e9,44:11.9e9,45:15.5e9};
 const renScH=l=>RENSC[l]?'<span class="rlsc" title="Score"><img class="rlic rlco" src="'+RESIC.Score+'" alt=""><span data-notr>'+silF(RENSC[l])+'</span></span>':'';
 const SILG=1e-3;let RENPF={k:'',v:{},job:0,done:false};
 function renPf1(P,l){const c=renFit(P,O,l),Q=renQ(P,c);if(c!=null)Q.capA0=P.capA;const res=solveM(Q,O),od=[...res.st.so,...res.U.ord];let won=renOk(l,renArmy(Q,res));const gs=[];
