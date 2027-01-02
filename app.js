@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.8.3';
+const APP_VERSION='27.8.4';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1495,11 +1495,13 @@ const mBack=fb=>{const o=MFOCUS;MFOCUS=null;const t=o&&o!==document.body&&docume
 // 27.8.1 the score of one city of each level (the user's screenshots of the event's level window, 31 Dec 2026: "You can find"); 39 - 45 and 19 not given yet
 const RENSC={20:908e3,21:1.5e6,22:2.52e6,23:4.22e6,24:7.02e6,25:11.7e6,26:18.3e6,27:28.5e6,28:44.4e6,29:69.2e6,30:108e6,31:150e6,32:209e6,33:290e6,34:402e6,35:560e6,36:807e6,37:1.16e9,38:1.68e9,39:2.42e9,40:3.36e9,41:4.92e9,42:6.77e9,43:8.99e9,44:11.9e9,45:15.5e9};
 const renScH=l=>RENSC[l]?'<span class="rlsc" title="Score"><img class="rlic rlco" src="'+RESIC.Score+'" alt=""><span data-notr>'+silF(RENSC[l])+'</span></span>':'';
+// 27.8.4 the user: the goal is the most experience; 370K gold = 3.7T experience, a score of 15.5B = 250B experience (linear). Recommended = the most experience per hit (gold per hit and score together)
+const EXPG=1e7,EXPS=250e9/15.5e9,renPfX=l=>{const r=RENPF.v[l];return r.net*EXPG+(RENSC[l]||0)*EXPS};
 const SILG=1e-3;let RENPF={k:'',v:{},job:0,done:false};
 function renPf1(P,l){const c=renFit(P,O,l),Q=renQ(P,c);if(c!=null)Q.capA0=P.capA;const res=solveM(Q,O),od=[...res.st.so,...res.U.ord];let won=renOk(l,renArmy(Q,res));const gs=[];
   [Q,...(Q.sets||[]).map((b,k)=>msP(Q,k))].forEach((Qk,k)=>{const R=k?msRes(Qk,res):res,ls=[...R.A,...R.Mo,...R.U.list],g=renCityGold({P:Qk,all:ls,list:ls,order:od,l});if(g.some(x=>!x.won))won=false;gs.push(g.reduce((q,x)=>q+x.avg,0)/g.length)});
   const gold=gs.reduce((q,x)=>q+x,0)/gs.length,sil=renSil(l)||0;return{gold,sil,net:sil*SILG-gold,won}}
-const renPfBest=()=>{let b=null;Object.keys(RENPF.v).forEach(l=>{const r=RENPF.v[l];if(r&&r.won&&renDone(l)&&(!b||r.net>RENPF.v[b].net))b=l});return b};
+const renPfBest=()=>{let b=null;Object.keys(RENPF.v).forEach(l=>{const r=RENPF.v[l];if(r&&r.won&&renDone(l)&&(!b||renPfX(l)>renPfX(b)))b=l});return b};
 const renPfF=x=>(x<0?'\u2212':'')+silF(Math.abs(x));
 function renPfGo(){const P=getP();if(!(P.ren&&ATK=='players')||!(P.capA>0))return;const k=JSON.stringify([P,O]);if(RENPF.k===k)return;const job=RENPF.job+1;RENPF={k,v:{},job,done:false};
   const L=Object.keys(RENREP).filter(l=>RENREP[l].length);let i=0;
@@ -1509,7 +1511,7 @@ function renPfGo(){const P=getP();if(!(P.ren&&ATK=='players')||!(P.capA>0))retur
     setTimeout(step,0)};setTimeout(step,0)}
 const renPfChip=l=>{const r=RENPF.v[l];if(r===undefined)return '<span class="rlr rlb rlg" data-rpf="'+l+'"><span>Gold per hit</span> <span data-notr>\u2026</span></span>';if(!r||!r.won)return '<span data-rpf="'+l+'" hidden></span>';return '<span class="rlr rlb rlg" data-rpf="'+l+'" title="1M silver = 1K gold"><span>Gold per hit</span> <span data-notr>'+renPfF(r.net)+'</span></span>'};
 const renPfWhy=()=>{if(!RENPF.k)return '';if(!RENPF.done)return '<div class="rlpf"><small><span>Working out the gold per hit</span> <span class="rlpfn" data-notr></span></small></div>';const b=renPfBest();if(!b)return '';const r=RENPF.v[b];
-  return '<div class="rlpf"><div><span class="rlr">Recommended</span> <b class="epn">Renegades '+b+'</b></div><div><span>The most gold per hit</span> <b data-notr>'+renPfF(r.net)+'</b></div></div>'};
+  return '<div class="rlpf"><div><span class="rlr">Recommended</span> <b class="epn">Renegades '+b+'</b></div><div><span>The most experience per hit</span> <b data-notr>'+renPfF(renPfX(b))+'</b></div></div>'};
 function drawEP(){
   const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',on||FMP||HP||!!(AP&&FB.key));
   if(!on){p.innerHTML='';if(was)mBack('ebtn');return}
