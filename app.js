@@ -1,5 +1,5 @@
 // Version of this page: ONE number, MAJOR.MINOR.PATCH (the pill shows it, the update check compares it with version.json). PATCH counts the commits since the last push, MINOR counts the pushes to the live site since the last major (a push: 19.0.4 -> 19.1.0), MAJOR is raised only when the owner says so (19.3.2 -> 20.0.0). Every commit: raise it and write the same value into version.json ({"version":"MAJOR.MINOR.PATCH"}).
-const APP_VERSION='27.8.1';
+const APP_VERSION='27.8.2';
 // Debug mode (admin only): shows details for debugging (the SH ratio, the full / taken / squad bonus damage of a strike ...); everyone else sees the result only. The admin switches it in the account panel; the choice is kept in this browser (DBGWANT) and counts only while the account is an admin (DEV)
 let DEV=false,DBGWANT=false;try{DBGWANT=localStorage.getItem('krappy_debug')=='1'}catch(e){}
 // ---- Traffic statistics (GoatCounter: no cookies, no personal data, no consent notice needed). OFF until GC_CODE holds the code of your GoatCounter site (the part before .goatcounter.com).
@@ -1509,7 +1509,7 @@ function renPfGo(){const P=getP();if(!(P.ren&&ATK=='players')||!(P.capA>0))retur
     setTimeout(step,0)};setTimeout(step,0)}
 const renPfChip=l=>{const r=RENPF.v[l];if(r===undefined)return '<span class="rlr rlb rlg" data-rpf="'+l+'"><span>Gold per hit</span> <span data-notr>\u2026</span></span>';if(!r||!r.won)return '<span data-rpf="'+l+'" hidden></span>';return '<span class="rlr rlb rlg" data-rpf="'+l+'" title="1M silver = 1K gold"><span>Gold per hit</span> <span data-notr>'+renPfF(r.net)+'</span></span>'};
 const renPfWhy=()=>{if(!RENPF.k)return '';if(!RENPF.done)return '<div class="rlpf"><small><span>Working out the gold per hit</span> <span class="rlpfn" data-notr></span></small></div>';const b=renPfBest();if(!b)return '';const r=RENPF.v[b];
-  return '<div class="rlpf"><div><span class="rlr">Recommended</span> <b class="epn">Renegades '+b+'</b></div><div><span>The most gold per hit</span> <b data-notr>'+renPfF(r.net)+'</b></div><small><span>Silver</span> <span data-notr>'+silF(r.sil*SILG)+'</span> <span>(1M silver = 1K gold)</span> \u2212 <span>revive</span> <span data-notr>'+silF(r.gold)+'</span></small></div>'};
+  return '<div class="rlpf"><div><span class="rlr">Recommended</span> <b class="epn">Renegades '+b+'</b></div><div><span>The most gold per hit</span> <b data-notr>'+renPfF(r.net)+'</b></div></div>'};
 function drawEP(){
   const p=$('epp'),w=$('epw');if(!p)return;const was=!p.hidden,on=EPM||MOM||RLM||EVSM||CPM;p.hidden=!on;if(w)w.hidden=!on;document.documentElement.classList.toggle('mlock',on||FMP||HP||!!(AP&&FB.key));
   if(!on){p.innerHTML='';if(was)mBack('ebtn');return}
